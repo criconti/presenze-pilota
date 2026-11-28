@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0E5A45">
+<title>Presenze · Cattedra</title>
+<link rel="stylesheet" href="stile.css?v=6">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=2"></script><script src="common.js?v=2"></script>
+<style>
+.cat{max-width:900px;margin:0 auto}
+#cod{width:100%;font-size:1.6rem;padding:16px;text-align:center;letter-spacing:.06em;border:2px solid var(--verde)}
+#esito{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;margin:14px 0;padding:18px;border:1px solid var(--linea);background:var(--foglio)}
+#esito.ent{background:var(--verde-chiaro);border-color:#8CC7AB}
+#esito.usc{background:#E3EEF9;border-color:#9DBEE0}
+#esito.warn{background:var(--ambra-sfondo);border-color:#E0B766}
+#esito.err{background:var(--rosso-sfondo);border-color:#E4A39E}
+#esito .nome{font:700 clamp(2rem,7vw,3.4rem)/1.1 var(--serif);margin:.15em 0}
+#esito .az{font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:1.1rem}
+#esito .sub{color:var(--tenue)}
+#esito .azioni{margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.pronto{color:var(--tenue);font-size:1.15rem}
+.abb{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.abb input{min-width:200px}
+</style>
+</head><body><header id="brand"></header>
+<main id="app" class="larga"><p>Caricamento…</p></main>
+<script>
+const app = $('#app');
+let LEZ = [], lezId = null, coda = Promise.resolve(), ultimo = null, timer = null;
+
+avvia(app, async () => {
+  const { data } = await sb.from('admins').select('user_id');
+  if (!data || !data.length) {
+    app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questo account non e' abilitato (serve un account docente/amministratore).</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
+    return;
+  }
+  await carica();
+}, 'Accedi con l\'email del docente o dell\'amministratore.');
+
+async function carica() {
+  const da = new Date(Date.now() - 36e5 * 24).toISOString();
+  const { data, error } = await sb.from('lezioni').select('id,inizio,fine,corsi(nome),aule(nome)').gte('inizio', da).order('inizio');
+  if (error) { app.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  LEZ = data;
+  if (!LEZ.length) {
+    app.innerHTML = `<div class="cat"><h1>Cattedra</h1><div class="warn">Non ci sono lezioni recenti o in programma. Crea una lezione da <a href="admin.html">admin.html</a> (scheda Lezioni) e poi ricarica questa pagina.</div></div>`;
+    return;
+  }
+  const ora = Date.now();
+  const inCorso = LEZ.find(l => new Date(l.inizio) <= ora && new Date(l.fine) >= ora);
+  const prossima = LEZ.find(l => new Date(l.fine) >= ora) || LEZ[LEZ.length - 1];
+  lezId = (inCorso || prossima).id;
+  app.innerHTML = `<div class="cat">
+    <div class="riga"><select id="lez" style="flex:1;min-width:240px" aria-label="Lezione">${LEZ.map(l =>
+      `<option value="${l.id}">${fmt(l.inizio)} · ${esc(l.corsi?.nome)} · ${esc(l.aule?.nome)}</option>`).join('')}</select>
+      <button class="sec" onclick="esci()">Esci</button></div>
+    <label for="cod">Passa il ciondolo sul lettore. Se non legge, scrivi qui il numero stampato e premi Invio.</label>
+    <input id="cod" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Numero ciondolo">
+    <div id="esito" aria-live="polite"><span class="pronto">Pronto: passa il primo ciondolo.</span></div>
+    <div class="kpi"><div><b id="k-pres">0</b><span>Presenti ora</span></div><div><b id="k-usc">0</b><span>Usciti</span></div><div><b id="k-tot">0</b><span>Totale passaggi</span></div></div>
+    <h2>Ultimi passaggi</h2><div class="tab-wrap"><table><thead><tr><th>Studente</th><th>Matricola</th><th>Entrata</th><th>Uscita</th></tr></thead><tbody id="elenco"></tbody></table></div>
+    <p class="piede"><small>Primo passaggio = entrata, secondo = uscita. Un errore si corregge col pulsante "Annulla".</small></p></div>`;
+  $('#lez').value = lezId;
+  $('#lez').onchange = e => { lezId = e.target.value; ripristina(); elenco(); $('#cod').focus(); };
+  $('#cod').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = e.target.value.trim(); e.target.value = '';
+    if (v) coda = coda.then(() => passa(v)).catch(() => {});
+  });
+  // il campo resta sempre pronto a ricevere il lettore
+  setInterval(() => { const a = document.activeElement; if (!a || a === document.body) $('#cod').focus(); }, 1000);
+  $('#cod').focus();
+  elenco(); setInterval(elenco, 15000);
+}
+
+function suono(ok) {
+  try {
+    const c = suono.c || (suono.c = new (window.AudioContext || window.webkitAudioContext)());
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = ok ? 880 : 220; g.gain.value = .08;
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + (ok ? .12 : .35));
+  } catch {}
+}
+const ora = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function mostra(cl, html, ms) {
+  clearTimeout(timer);
+  const e = $('#esito'); e.className = cl; e.innerHTML = html;
+  if (ms) timer = setTimeout(ripristina, ms);
+}
+function ripristina() { mostra('', '<span class="pronto">Pronto: passa il prossimo ciondolo.</span>'); $('#cod').focus(); }
+
+async function passa(codice) {
+  const { data: r, error } = await sb.rpc('passaggio_ciondolo', { p_lezione: lezId, p_codice: codice });
+  if (error || !r) { suono(false); mostra('err', `<div><div class="az">Errore</div><div class="sub">${esc(error?.message || 'Nessuna risposta: controlla la connessione e riprova.')}</div></div>`, 6000); return; }
+  if (r.sconosciuto) { suono(false); return abbina(r.codice); }
+  const s = r.studente;
+  if (!r.ok && r.non_iscritto) { suono(false); mostra('warn', `<div><div class="az">Non iscritto a questo corso</div><div class="nome">${esc(s.cognome)} ${esc(s.nome)}</div><div class="sub">Matricola ${esc(s.matricola)} · se e' giusto, segnalo dal pannello admin ("segna presente")</div></div>`, 8000); return; }
+  if (!r.ok) { suono(false); mostra('err', `<div><div class="az">Errore</div><div class="sub">${esc(r.errore || '')}</div></div>`, 6000); return; }
+  suono(true);
+  ultimo = s.id;
+  const nome = `<div class="nome">${esc(s.cognome)} ${esc(s.nome)}</div><div class="sub">Matricola ${esc(s.matricola)}</div>`;
+  const ann = `<div class="azioni"><button class="sec" onclick="annulla('${s.id}')">Annulla</button></div>`;
+  if (r.azione === 'entrata') mostra('ent', `<div><div class="az">Entrata · ${ora(r.quando)}</div>${nome}${ann}</div>`, 5000);
+  else if (r.azione === 'uscita') mostra('usc', `<div><div class="az">Uscita · ${ora(r.quando)}</div>${nome}${ann}</div>`, 5000);
+  else if (r.azione === 'ripetuto') mostra('ent', `<div><div class="az">Gia' registrato · ${ora(r.quando)}</div>${nome}<div class="sub">Passaggio doppio ignorato</div></div>`, 3000);
+  else mostra('warn', `<div><div class="az">Entrata e uscita gia' registrate</div>${nome}<div class="sub">Uscita alle ${ora(r.quando)}</div>${ann.replace('Annulla', 'Annulla uscita')}</div>`, 8000);
+  elenco();
+}
+
+function abbina(codice) {
+  mostra('warn', `<div><div class="az">Ciondolo nuovo</div><div class="nome">n. ${esc(codice)}</div>
+    <div class="sub">Non e' ancora abbinato a nessuno. Scrivi la matricola dello studente che ha davanti.</div>
+    <form class="abb" id="fa"><input id="ma" placeholder="Matricola" autocomplete="off" required><button>Abbina</button><button type="button" class="sec" id="xa">Annulla</button></form>
+    <div id="ea"></div></div>`);
+  const m = $('#ma'); m.focus();
+  $('#xa').onclick = ripristina;
+  $('#fa').onsubmit = async e => {
+    e.preventDefault();
+    const { data: r, error } = await sb.rpc('abbina_ciondolo', { p_codice: codice, p_matricola: m.value });
+    const msg = error ? error.message : (!r.ok ? r.errore : '');
+    if (msg) { $('#ea').innerHTML = `<div class="err">${esc(msg)}</div>`; return; }
+    coda = coda.then(() => passa(codice));   // abbinato: registra subito l'entrata
+  };
+}
+
+async function annulla(stud) {
+  const { data: r, error } = await sb.rpc('annulla_passaggio', { p_lezione: lezId, p_studente: stud });
+  const msg = error ? error.message : (!r.ok ? r.errore : '');
+  if (msg) { mostra('err', `<div><div class="az">Non annullato</div><div class="sub">${esc(msg)}</div></div>`, 6000); return; }
+  mostra('warn', `<div><div class="az">${r.azione === 'uscita_annullata' ? 'Uscita annullata' : 'Entrata annullata'}</div></div>`, 3000);
+  elenco(); $('#cod').focus();
+}
+
+async function elenco() {
+  if (!lezId) return;
+  try {
+    const rows = await all(() => sb.from('presenze').select('creato_il,uscita,via,studenti(matricola,cognome,nome)').eq('lezione_id', lezId).order('creato_il', { ascending: false }));
+    $('#k-tot').textContent = rows.length;
+    $('#k-usc').textContent = rows.filter(r => r.uscita).length;
+    $('#k-pres').textContent = rows.filter(r => !r.uscita).length;
+    $('#elenco').innerHTML = rows.slice(0, 30).map(r => `<tr><td>${esc(r.studenti?.cognome)} ${esc(r.studenti?.nome)}</td><td>${esc(r.studenti?.matricola)}</td><td>${ora(r.creato_il)}</td><td>${r.uscita ? ora(r.uscita) : '<span class="chip ok">presente</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="muted">Nessun passaggio ancora.</td></tr>';
+  } catch (e) { /* riprova al prossimo giro */ }
+}
+</script></body></html>
