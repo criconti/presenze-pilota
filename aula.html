@@ -2,61 +2,100 @@
 <html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0E5A45">
-<title>Present3 · Lezioni di oggi</title>
+<title>Present3 · Lezioni</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=3">
+<link rel="stylesheet" href="moderno.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=6"></script><script src="common.js?v=3"></script>
+<script src="config.js?v=7"></script><script src="common.js?v=4"></script>
 <style>
 .lez{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .lez h3{font-size:1.15rem}
-.card.chiusa{border-left-color:var(--rosso);background:var(--rosso-sfondo);border-color:#E4A39E}
 .lez .muted{margin:.2em 0 0}
 .lez .az{display:flex;flex-wrap:wrap;gap:8px}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 a.btn.sec{background:transparent;color:var(--inchiostro);border:1px solid var(--linea)}
 a.btn.sec:hover{background:var(--verde-chiaro)}
+.giorno{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+.giorno input[type=date]{font-weight:600}
+.giorno .tit{font:650 1.25rem var(--font);margin-right:6px;min-width:12ch}
+.btn-off{opacity:.55;cursor:not-allowed;pointer-events:none}
+details.chiuse{margin-top:18px}
+details.chiuse summary{cursor:pointer;color:var(--tenue);font-weight:600;padding:6px 2px}
+.chip.prog{background:var(--blu-chiaro);color:#1D4F85}
 </style>
 </head><body><header id="brand"></header>
 <main id="app"><p>Caricamento…</p></main>
 <script>
 const app = $('#app');
-let ruolo = null;
+let ruolo = null, giorno = null, LISTA = [];
+const iso = d => d.toLocaleDateString('sv-SE');          // AAAA-MM-GG nell'ora locale
+const OGGI = () => iso(new Date());
+const hm = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
 avvia(app, async () => {
   const { data, error } = await sb.rpc('mio_ruolo');
-  if (error) { app.innerHTML = `<div class="err">${esc(error.message)}<br><small>Hai eseguito lo script aggiornamento_07.sql in Supabase?</small></div>`; return; }
+  if (error) { app.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
   ruolo = data;
   if (!ruolo) {
     app.innerHTML = `<h1>Accesso non abilitato</h1><div class="warn">Hai effettuato l'accesso, ma questo indirizzo non e' ancora abilitato. Comunica la tua email a chi gestisce il servizio: dopo l'abilitazione ricarica questa pagina.</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
     return;
   }
-  app.innerHTML = `<div class="riga" style="justify-content:space-between"><h1 style="margin:0">Lezioni di oggi</h1>
+  giorno = OGGI();
+  app.innerHTML = `<div class="riga" style="justify-content:space-between"><h1 style="margin:0">Lezioni</h1>
     <span>${ruolo === 'admin' ? '<a class="btn sec" href="admin.html">Pannello admin</a> ' : ''}<button class="quieto" onclick="esci()">Esci</button></span></div>
-    <p class="muted">Scegli la lezione e apri la <b>Cattedra</b>: il PC con il lettore, dove passano i ciondoli degli studenti.</p>
+    <div class="giorno"><button class="sec" id="prec" onclick="vai(-1)" aria-label="Giorno prima">‹</button>
+      <span class="tit" id="tit"></span>
+      <button class="sec" id="succ" onclick="vai(1)" aria-label="Giorno dopo">›</button>
+      <input type="date" id="dt" min="${OGGI()}" value="${giorno}" onchange="scegli(this.value)" aria-label="Scegli il giorno">
+      <button class="quieto" id="oggi" onclick="scegli(OGGI())">Oggi</button></div>
+    <div class="riga"><input id="q" type="search" placeholder="Filtra per corso o aula" oninput="disegna()" style="flex:1;min-width:220px"></div>
     <div id="elenco"></div>`;
-  carica(); setInterval(carica, 60000);
+  carica(); setInterval(disegna, 30000);
 }, 'Accedi con l\'email abilitata (docente, addetto o amministratore).');
 
-const ora = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+function scegli(v) { if (!v || v < OGGI()) v = OGGI(); giorno = v; $('#dt').value = v; carica(); }
+function vai(n) { const d = new Date(giorno + 'T12:00:00'); d.setDate(d.getDate() + n); scegli(iso(d)); }
 
 async function carica() {
-  const { data, error } = await sb.rpc('lezioni_attive');
-  const el = $('#elenco');
-  if (error) { el.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
-  if (!data.length) {
-    el.innerHTML = `<div class="warn">Nessuna lezione attiva in questo momento. Le lezioni compaiono da 2 ore prima dell'inizio fino a 1 ora dopo la fine.</div>`;
-    return;
-  }
-  const n = Date.now();
-  el.innerHTML = data.map(l => {
-    const inCorso = new Date(l.inizio) <= n && new Date(l.fine) >= n;
-    const chiusa = new Date(l.fine) < n;
-    return `<div class="card azione lez${chiusa ? ' chiusa' : ''}"><div>
-      <h3>${esc(l.corso)} ${inCorso ? '<span class="chip ok live">In corso</span>' : chiusa ? '<span class="chip no">Terminata</span>' : '<span class="chip warn">Sta per iniziare</span>'}</h3>
-      <p class="muted">${esc(l.aula)}${l.sede ? ' · ' + esc(l.sede) : ''} · ${ora(l.inizio)}–${ora(l.fine)}</p></div>
-      <div class="az">${chiusa ? '<span class="btn sec" aria-disabled="true" style="opacity:.55;cursor:not-allowed">Chiusa</span>' : `<a class="btn grande" href="cattedra.html?l=${l.id}">Apri la cattedra</a>`}</div></div>`;
-  }).join('');
+  $('#elenco').innerHTML = '<p class="muted">Caricamento…</p>';
+  const { data, error } = await sb.rpc('lezioni_giorno', { p_giorno: giorno });
+  if (error) { $('#elenco').innerHTML = `<div class="err">${esc(error.message)}<br><small>Hai eseguito lo script aggiornamento_09.sql in Supabase?</small></div>`; return; }
+  LISTA = data;
+  disegna();
+}
+
+function titolo() {
+  if (giorno === OGGI()) return 'Oggi';
+  const dom = new Date(); dom.setDate(dom.getDate() + 1);
+  if (giorno === iso(dom)) return 'Domani';
+  return new Date(giorno + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function scheda(l) {
+  const n = Date.now(), ini = new Date(l.inizio).getTime(), fin = new Date(l.fine).getTime();
+  const chiusa = fin < n, inCorso = ini <= n && fin >= n, aperta = !chiusa && n >= ini - 2 * 36e5;
+  const chip = inCorso ? '<span class="chip ok live">In corso</span>' : chiusa ? '<span class="chip no">Terminata</span>' : '<span class="chip prog">In programma</span>';
+  const bott = chiusa ? '<span class="btn sec btn-off">Chiusa</span>'
+    : aperta ? `<a class="btn grande" href="cattedra.html?l=${l.id}">Apri la cattedra</a>`
+    : `<span class="btn sec btn-off" title="Si apre 2 ore prima dell'inizio">Si apre alle ${hm(ini - 2 * 36e5)}</span>`;
+  return `<div class="card azione lez${chiusa ? ' chiusa' : ''}"><div><h3>${esc(l.corso)} ${chip}</h3>
+    <p class="muted">${esc(l.aula)}${l.sede ? ' · ' + esc(l.sede) : ''} · ${hm(l.inizio)}–${hm(l.fine)}</p></div><div class="az">${bott}</div></div>`;
+}
+
+function disegna() {
+  if (!ruolo || !giorno) return;
+  $('#tit').textContent = titolo();
+  $('#prec').disabled = giorno <= OGGI();
+  $('#oggi').style.visibility = giorno === OGGI() ? 'hidden' : 'visible';
+  const q = ($('#q')?.value || '').toLowerCase().trim(), n = Date.now();
+  const f = q ? LISTA.filter(l => [l.corso, l.aula, l.sede].join(' ').toLowerCase().includes(q)) : LISTA;
+  const aperte = f.filter(l => new Date(l.fine).getTime() >= n), chiuse = f.filter(l => new Date(l.fine).getTime() < n);
+  let h = aperte.map(scheda).join('');
+  if (!aperte.length) h = `<div class="warn">${LISTA.length ? (q ? 'Nessuna lezione trovata con questo filtro.' : 'Per questo giorno non ci sono altre lezioni.') : 'Nessuna lezione in programma per questo giorno.'}</div>`;
+  if (chiuse.length) h += `<details class="chiuse"><summary>Lezioni terminate (${chiuse.length})</summary>${chiuse.map(scheda).join('')}</details>`;
+  const apertoPrima = $('details.chiuse')?.open;
+  $('#elenco').innerHTML = h;
+  if (apertoPrima && $('details.chiuse')) $('details.chiuse').open = true;
 }
 </script></body></html>

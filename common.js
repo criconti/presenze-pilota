@@ -12,7 +12,7 @@ function brand() {
   h.innerHTML = `<div class="brand-in">${BRAND.logo
       ? `<img class="brand-logo" src="${esc(BRAND.logo)}" alt="${esc(BRAND.ente || BRAND.nome)}">`
       : '<span class="brand-segno" aria-hidden="true"></span>'}
-    <span class="brand-testo"><b>${esc(BRAND.nome)}</b>${BRAND.ente ? `<small>${esc(BRAND.ente)}</small>` : ''}</span></div>`;
+    <span class="brand-testo"><b>${esc(BRAND.nome).replace(/(\d)$/, '<span class="tre">$1</span>')}</b>${BRAND.ente ? `<small>${esc(BRAND.ente)}</small>` : ''}</span></div>`;
 }
 document.addEventListener('DOMContentLoaded', brand);
 

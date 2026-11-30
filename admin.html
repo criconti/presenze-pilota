@@ -5,10 +5,10 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=3">
+<link rel="stylesheet" href="moderno.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="config.js?v=6"></script><script src="common.js?v=3"></script>
+<script src="config.js?v=7"></script><script src="common.js?v=4"></script>
 </head><body><header id="brand"></header><main id="app" class="larga"><p>Caricamento…</p></main>
 <script>
 const app = $('#app');
@@ -24,7 +24,7 @@ avvia(app, async () => {
   app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['iscritti','Iscrizioni ai corsi'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Accessi'],['impost','Impostazioni']]
       .filter(([k]) => (FUNZIONI.qr || !['anomalie', 'impost'].includes(k)) && (FUNZIONI.giustificazioni || k !== 'giust'))
       .map(([k, n]) => `<button data-t="${k}" onclick="nav('${k}')">${n}</button>`).join('')}
-      <a class="btn quieto primo" href="aula.html">Pagina aula</a><button class="quieto" onclick="esci()">Esci</button></nav><div id="view"></div></div>`;
+      <a class="btn quieto primo" href="aula.html">Lezioni in aula</a><button class="quieto" onclick="esci()">Esci</button></nav><div id="view"></div></div>`;
   V = $('#view');
   nav('aule');
 });

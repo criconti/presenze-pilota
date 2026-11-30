@@ -9,7 +9,7 @@ const CONFIG = {
 const BRAND = {
   nome: 'Present3',            // nome del servizio, in alto a sinistra (si legge «Presente»)
   ente: 'Rilevazione presenze · progetto pilota',
-  logo: '',                    // es. 'logo.png' (file da caricare nel repository, solo se autorizzato)
+  logo: 'logo.svg',            // logo di Present3 (ciondolo con spunta)
   colore: ''                   // facoltativo, es. '#0E5A45'
 };
 
