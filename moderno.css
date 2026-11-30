@@ -107,7 +107,7 @@ a.pic .ico,span.pic .ico{margin-right:6px;width:15px;height:15px}
 a.btn.grande .ico{margin-left:10px;width:20px;height:20px}
 
 /* sedi e aule: due blocchi distinti */
-.blocco{border-radius:16px;padding:16px 18px 6px;margin:0 0 22px;border:1px solid transparent}
+.blocco{border-radius:calc(var(--raggio) + 16px);padding:16px 16px 2px;margin:0 0 22px;border:1px solid transparent}
 .blocco>h2{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .blocco>h2 small{font-size:.8rem;font-weight:600;padding:2px 9px;border-radius:99px;background:#fff;color:var(--tenue);border:1px solid var(--linea)}
 .tit-ico{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;color:#fff}
@@ -118,3 +118,5 @@ a.btn.grande .ico{margin-left:10px;width:20px;height:20px}
 .b-aule .tit-ico{background:linear-gradient(135deg,var(--verde),#12755A)}
 tr.sede-riga td{display:table-cell}
 tr.sede-riga .ico{vertical-align:-3px;margin-right:8px;color:#2D4A8C}
+
+.blocco .tab-wrap{margin-bottom:16px}
