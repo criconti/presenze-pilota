@@ -7,8 +7,8 @@ const CONFIG = {
 
 // Aspetto del sito: per un altro ente basta cambiare queste righe.
 const BRAND = {
-  nome: 'Presenze',            // nome del servizio, in alto a sinistra
-  ente: 'Progetto pilota',     // es. 'Scuola di Management ed Economia' (solo dopo autorizzazione)
+  nome: 'UNITO',               // nome del servizio, in alto a sinistra (solo testo, non e' il logo dell'ateneo)
+  ente: 'Rilevazione presenze · progetto pilota',
   logo: '',                    // es. 'logo.png' (file da caricare nel repository, solo se autorizzato)
   colore: ''                   // facoltativo, es. '#0E5A45'
 };
