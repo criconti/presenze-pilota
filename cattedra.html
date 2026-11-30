@@ -29,31 +29,31 @@ const app = $('#app');
 let LEZ = [], lezId = null, coda = Promise.resolve(), ultimo = null, timer = null;
 
 avvia(app, async () => {
-  const { data } = await sb.from('admins').select('user_id');
-  if (!data || !data.length) {
-    app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questo account non e' abilitato (serve un account docente/amministratore).</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
+  const { data: ruolo } = await sb.rpc('mio_ruolo');
+  if (!ruolo) {
+    app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questo account non e' abilitato (serve un account operatore o amministratore).</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
     return;
   }
   await carica();
 }, 'Accedi con l\'email del docente o dell\'amministratore.');
 
 async function carica() {
-  const da = new Date(Date.now() - 36e5 * 24).toISOString();
-  const { data, error } = await sb.from('lezioni').select('id,inizio,fine,corsi(nome),aule(nome)').gte('inizio', da).order('inizio');
+  const { data, error } = await sb.rpc('lezioni_attive');
   if (error) { app.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
   LEZ = data;
   if (!LEZ.length) {
-    app.innerHTML = `<div class="cat"><h1>Cattedra</h1><div class="warn">Non ci sono lezioni recenti o in programma. Crea una lezione da <a href="admin.html">admin.html</a> (scheda Lezioni) e poi ricarica questa pagina.</div></div>`;
+    app.innerHTML = `<div class="cat"><h1>Cattedra</h1><div class="warn">Nessuna lezione attiva in questo momento. <a href="aula.html">Torna alla pagina delle lezioni</a>.</div></div>`;
     return;
   }
   const ora = Date.now();
+  const richiesta = new URLSearchParams(location.search).get('l');
   const inCorso = LEZ.find(l => new Date(l.inizio) <= ora && new Date(l.fine) >= ora);
   const prossima = LEZ.find(l => new Date(l.fine) >= ora) || LEZ[LEZ.length - 1];
-  lezId = (inCorso || prossima).id;
+  lezId = (LEZ.find(l => l.id === richiesta) || inCorso || prossima).id;
   app.innerHTML = `<div class="cat">
     <div class="riga"><select id="lez" style="flex:1;min-width:240px" aria-label="Lezione">${LEZ.map(l =>
-      `<option value="${l.id}">${fmt(l.inizio)} · ${esc(l.corsi?.nome)} · ${esc(l.aule?.nome)}</option>`).join('')}</select>
-      <button class="sec" onclick="esci()">Esci</button></div>
+      `<option value="${l.id}">${fmt(l.inizio)} · ${esc(l.corso)} · ${esc(l.aula)}</option>`).join('')}</select>
+      <a class="btn sec" href="aula.html" style="text-decoration:none;display:inline-flex;align-items:center">Lezioni</a><button class="sec" onclick="esci()">Esci</button></div>
     <label for="cod">Passa il ciondolo sul lettore. Se non legge, scrivi qui il numero stampato e premi Invio.</label>
     <input id="cod" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Numero ciondolo">
     <div id="esito" aria-live="polite"><span class="pronto">Pronto: passa il primo ciondolo.</span></div>
@@ -136,11 +136,12 @@ async function annulla(stud) {
 async function elenco() {
   if (!lezId) return;
   try {
-    const rows = await all(() => sb.from('presenze').select('creato_il,uscita,via,studenti(matricola,cognome,nome)').eq('lezione_id', lezId).order('creato_il', { ascending: false }));
+    const { data: rows, error } = await sb.rpc('elenco_passaggi', { p_lezione: lezId });
+    if (error) throw error;
     $('#k-tot').textContent = rows.length;
     $('#k-usc').textContent = rows.filter(r => r.uscita).length;
     $('#k-pres').textContent = rows.filter(r => !r.uscita).length;
-    $('#elenco').innerHTML = rows.slice(0, 30).map(r => `<tr><td>${esc(r.studenti?.cognome)} ${esc(r.studenti?.nome)}</td><td>${esc(r.studenti?.matricola)}</td><td>${ora(r.creato_il)}</td><td>${r.uscita ? ora(r.uscita) : '<span class="chip ok">presente</span>'}</td></tr>`).join('')
+    $('#elenco').innerHTML = rows.slice(0, 30).map(r => `<tr><td>${esc(r.cognome)} ${esc(r.nome)}</td><td>${esc(r.matricola)}</td><td>${ora(r.creato_il)}</td><td>${r.uscita ? ora(r.uscita) : '<span class="chip ok">presente</span>'}</td></tr>`).join('')
       || '<tr><td colspan="4" class="muted">Nessun passaggio ancora.</td></tr>';
   } catch (e) { /* riprova al prossimo giro */ }
 }
