@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="stile.css?v=5">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="config.js?v=2"></script><script src="common.js?v=2"></script>
+<script src="config.js?v=3"></script><script src="common.js?v=2"></script>
 </head><body><header id="brand"></header><main id="app" class="larga"><p>Caricamento…</p></main>
 <script>
 const app = $('#app');
@@ -20,6 +20,7 @@ avvia(app, async () => {
     return;
   }
   app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Amministratori'],['operatori','Operatori'],['impost','Impostazioni']]
+      .filter(([k]) => FUNZIONI.qr || !['anomalie', 'impost'].includes(k))
       .map(([k, n]) => `<button data-t="${k}" onclick="nav('${k}')">${n}</button>`).join('')}
       <a class="btn sec" href="aula.html" style="text-decoration:none;display:block;margin-top:6px;padding:10px 16px;text-align:center">Pagina aula</a><button class="sec" onclick="esci()">Esci</button></nav><div id="view"></div></div>`;
   V = $('#view');
@@ -71,11 +72,11 @@ async function tAule() {
     ${D.sedi.map(s => `<tr><td>${esc(s.nome)}</td><td>${esc(s.indirizzo)}</td><td><button class="pic" onclick="modSede('${s.id}')">Modifica</button> <button class="pic pe" onclick="delSede('${s.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nessuna sede</td></tr>'}</table></div>
     <h2>Aule</h2>
     <form id="fa" class="riga"><select name="sede_id" required>${opt(D.sedi, s => s.nome)}</select><input name="nome" placeholder="Nome aula" required><input name="capienza" type="number" placeholder="Capienza"><button>Aggiungi aula</button></form>
-    <p class="muted">Per registrare la rete di un'aula: collegati al suo Wi-Fi da questo pannello e premi "Usa la rete attuale". Se il Wi-Fi ha piu' uscite internet, ripetilo piu' volte.</p>
-    <div class="tab-wrap"><table><tr><th>Sede</th><th>Aula</th><th>Reti ammesse</th><th>Azioni</th></tr>
+    ${FUNZIONI.qr ? `<p class="muted">Per registrare la rete di un'aula: collegati al suo Wi-Fi da questo pannello e premi "Usa la rete attuale". Se il Wi-Fi ha piu' uscite internet, ripetilo piu' volte.</p>` : ''}
+    <div class="tab-wrap"><table><tr><th>Sede</th><th>Aula</th>${FUNZIONI.qr ? '<th>Reti ammesse</th>' : ''}<th>Azioni</th></tr>
     ${D.aule.map(a => `<tr><td>${esc(a.sedi?.nome)}</td><td>${esc(a.nome)}${a.capienza ? '<br><small>capienza ' + esc(a.capienza) + '</small>' : ''}</td>
-      <td>${(a.reti_ammesse || []).map(r => `${esc(r.ip_pubblico)} ${esc(r.etichetta || '')} <button class="pic pe" onclick="delRete('${r.id}')">Rimuovi rete</button>`).join('<br>') || '<span class="muted">nessuna</span>'}</td>
-      <td><button class="pic pri" onclick="reteQui('${a.id}')">Usa la rete attuale</button><a class="pic" href="schermo.html?t=${un(a.schermi)?.token}" target="_blank">Apri schermo</a><button class="pic" onclick="modAula('${a.id}')">Modifica</button> <button class="pic pe" onclick="delAula('${a.id}')">Elimina</button></td></tr>`).join('')}
+      ${FUNZIONI.qr ? `<td>${(a.reti_ammesse || []).map(r => `${esc(r.ip_pubblico)} ${esc(r.etichetta || '')} <button class="pic pe" onclick="delRete('${r.id}')">Rimuovi rete</button>`).join('<br>') || '<span class="muted">nessuna</span>'}</td>` : ''}
+      <td>${FUNZIONI.qr ? `<button class="pic pri" onclick="reteQui('${a.id}')">Usa la rete attuale</button><a class="pic" href="schermo.html?t=${un(a.schermi)?.token}" target="_blank">Apri schermo</a>` : ''}<button class="pic" onclick="modAula('${a.id}')">Modifica</button> <button class="pic pe" onclick="delAula('${a.id}')">Elimina</button></td></tr>`).join('')}
     </table></div>`;
   $('#fs').onsubmit = async e => { e.preventDefault(); chk(await sb.from('sedi').insert(fd(e.target))); tAule(); };
   $('#fa').onsubmit = async e => { e.preventDefault(); chk(await sb.from('aule').insert(fd(e.target))); tAule(); };
@@ -319,9 +320,10 @@ async function righeLezione(id) {
     const stato = p ? (p.anomalia ? 'Presente (da verificare)' : p.manuale ? 'Presente (inserita dal docente)' : 'Presente')
       : g ? (g.stato === 'accettata' ? 'Assente giustificato' : g.stato === 'in_attesa' ? 'Assente (giust. in attesa)' : 'Assente')
       : 'Assente';
-    return [s.matricola, s.cognome, s.nome, stato, p ? fmt(p.creato_il) : '', p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia), g?.motivo || ''];
+    return [s.matricola, s.cognome, s.nome, stato, p ? fmt(p.creato_il) : '', p?.uscita ? fmt(p.uscita) : '',
+      ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), g?.motivo || ''];
   });
-  return { l, righe, sid: studs.map(s => s.id), intest: ['Matricola', 'Cognome', 'Nome', 'Stato', 'Orario', 'Rete aula', 'Anomalia', 'Giustificazione'] };
+  return { l, righe, sid: studs.map(s => s.id), intest: ['Matricola', 'Cognome', 'Nome', 'Stato', 'Entrata', 'Uscita', ...(FUNZIONI.qr ? ['Rete aula', 'Anomalia'] : []), 'Giustificazione'] };
 }
 async function mostra() {
   $('#pt').innerHTML = 'Caricamento…';

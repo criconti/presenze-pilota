@@ -12,3 +12,7 @@ const BRAND = {
   logo: '',                    // es. 'logo.png' (file da caricare nel repository, solo se autorizzato)
   colore: ''                   // facoltativo, es. '#0E5A45'
 };
+
+// Funzioni attive. Il sistema principale e' il ciondolo alla cattedra.
+// qr: true riattiva il QR da telefono come riserva (schermo QR, reti dell'aula, anomalie, impostazioni QR).
+const FUNZIONI = { qr: false };
