@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=4">
+<link rel="stylesheet" href="moderno.css?v=5">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=4"></script>
@@ -410,10 +410,11 @@ async function delLez(id) { if (confirm('Eliminare la lezione e le sue presenze?
 
 /* ---------- PRESENZE ---------- */
 let ULT = null;
+const XLS = '<svg class="xls" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#1D6F42"/><path d="M7.500 7l9 10M16.500 7l-9 10" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></svg>';
 async function tPresenze() {
   await loadBase();
   V.innerHTML = `<h2>Presenze</h2><div class="riga"><select id="pl" onchange="mostra()">${D.lezioni.map(l => `<option value="${l.id}">${statoLez(l)[0] === 'Terminata' ? '[Terminata] ' : ''}${fmt(l.inizio)} · ${esc(l.corsi?.nome)} · ${esc(l.aule?.nome)}</option>`).join('')}</select>
-    <span id="pl-r"></span><button class="sec" onclick="xLezione()">Excel lezione</button><button class="sec" onclick="xCorso()">Excel corso intero</button></div><div id="pt"></div>`;
+    <span id="pl-r"></span><button class="sec" onclick="xLezione()">${XLS}Scarica presenze</button><button class="sec" onclick="xCorso()">${XLS}Scarica tutto il corso</button></div><div id="pt"></div>`;
   if (D.lezioni.length) mostra();
 }
 async function righeLezione(id) {

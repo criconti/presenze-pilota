@@ -96,3 +96,6 @@ footer.piede-az a:hover{color:var(--verde-scuro)}
 
 .brand-logo{height:40px;width:40px;border-radius:11px;box-shadow:0 6px 14px -8px rgba(14,90,69,.8)}
 .brand-testo b .tre{color:var(--vivo)}
+
+button .xls{margin-right:8px;flex:none;vertical-align:-5px}
+button.sec:has(.xls){display:inline-flex;align-items:center}
