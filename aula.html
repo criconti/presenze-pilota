@@ -31,7 +31,7 @@ avvia(app, async () => {
   }
   app.innerHTML = `<div class="riga" style="justify-content:space-between"><h1 style="margin:0">Lezioni di oggi</h1>
     <span>${ruolo === 'admin' ? '<a class="btn sec" href="admin.html">Pannello admin</a> ' : ''}<button class="sec" onclick="esci()">Esci</button></span></div>
-    <p class="muted">Scegli la lezione e prepara il PC dell'aula: <b>Cattedra</b> per i ciondoli, <b>Schermo QR</b> solo come riserva con il telefono.</p>
+    <p class="muted">Scegli la lezione e apri la <b>Cattedra</b>: il PC con il lettore, dove passano i ciondoli degli studenti.</p>
     <div id="elenco"></div>`;
   carica(); setInterval(carica, 60000);
 }, 'Accedi con l\'email abilitata (docente, addetto o amministratore).');
@@ -52,8 +52,7 @@ async function carica() {
     return `<div class="card azione lez"><div>
       <h3>${esc(l.corso)} ${inCorso ? '<span class="chip ok">In corso</span>' : new Date(l.inizio) > n ? '<span class="chip warn">Sta per iniziare</span>' : '<span class="chip neu">Terminata</span>'}</h3>
       <p class="muted">${esc(l.aula)}${l.sede ? ' · ' + esc(l.sede) : ''} · ${ora(l.inizio)}–${ora(l.fine)}</p></div>
-      <div class="az"><a class="btn" href="cattedra.html?l=${l.id}">Cattedra (ciondoli)</a>
-      ${l.token ? `<a class="btn sec" href="schermo.html?t=${encodeURIComponent(l.token)}">Schermo QR</a>` : ''}</div></div>`;
+      <div class="az"><a class="btn" href="cattedra.html?l=${l.id}">Apri la cattedra</a></div></div>`;
   }).join('');
 }
 </script></body></html>
