@@ -132,3 +132,11 @@ body.schermo .brand-segno::after{border-color:var(--verde-scuro)}
 #sub{color:#A9CDBE;margin:10px 0 0}
 #msg{font-size:1.3rem;margin:0}
 @media(max-width:860px){.palco{grid-template-columns:1fr;gap:28px}}
+
+/* aule raggruppate per sede */
+tr.sede-riga td{background:var(--verde-chiaro);color:var(--verde-scuro);font:600 1rem var(--serif);border-top:2px solid var(--verde);padding:9px 12px}
+/* lezione in corso: pallino e riquadro che pulsano */
+.chip.live{animation:alone 1.6s ease-in-out infinite}
+.chip.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1B9E6F;margin-right:6px;animation:pulsa 1.6s ease-in-out infinite}
+@keyframes pulsa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(1.6)}}
+@keyframes alone{0%,100%{box-shadow:0 0 0 0 rgba(27,158,111,.55)}50%{box-shadow:0 0 0 6px rgba(27,158,111,0)}}

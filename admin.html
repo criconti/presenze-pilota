@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Presenze · Admin</title>
 <meta name="theme-color" content="#0E5A45">
-<link rel="stylesheet" href="stile.css?v=5">
+<link rel="stylesheet" href="stile.css?v=7">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=3"></script><script src="common.js?v=2"></script>
@@ -45,7 +45,7 @@ const un = x => [].concat(x || [])[0];
 const ETANOM = { rete_non_ammessa: 'Rete non ammessa', dispositivo_condiviso: 'Stesso telefono di un altro studente' };
 const etAnom = a => (a || '').split(',').map(x => ETANOM[x] || x).join(' + ');
 const statoLez = l => { const n = Date.now(), i = new Date(l.inizio).getTime(), f = new Date(l.fine).getTime(); return n > f ? ['Terminata', 'neu'] : n >= i ? ['In corso', 'ok'] : ['In programma', 'warn']; };
-const chipLez = l => { const [t, c] = statoLez(l); return `<span class="chip ${c}">${t}</span>`; };
+const chipLez = l => { const [t, c] = statoLez(l); return `<span class="chip ${c}${t === 'In corso' ? ' live' : ''}">${t}</span>`; };
 const chip = s => `<span class="chip ${s.includes('verificare') ? 'warn' : s.startsWith('Presente') ? 'ok' : s.includes('giustificato') ? 'neu' : 'no'}">${esc(s)}</span>`;
 
 async function loadBase() {
@@ -73,10 +73,10 @@ async function tAule() {
     <h2>Aule</h2>
     <form id="fa" class="riga"><select name="sede_id" required>${opt(D.sedi, s => s.nome)}</select><input name="nome" placeholder="Nome aula" required><input name="capienza" type="number" placeholder="Capienza"><button>Aggiungi aula</button></form>
     ${FUNZIONI.qr ? `<p class="muted">Per registrare la rete di un'aula: collegati al suo Wi-Fi da questo pannello e premi "Usa la rete attuale". Se il Wi-Fi ha piu' uscite internet, ripetilo piu' volte.</p>` : ''}
-    <div class="tab-wrap"><table><tr><th>Sede</th><th>Aula</th>${FUNZIONI.qr ? '<th>Reti ammesse</th>' : ''}<th>Azioni</th></tr>
-    ${D.aule.map(a => `<tr><td>${esc(a.sedi?.nome)}</td><td>${esc(a.nome)}${a.capienza ? '<br><small>capienza ' + esc(a.capienza) + '</small>' : ''}</td>
+    <div class="tab-wrap"><table><tr><th>Aula</th>${FUNZIONI.qr ? '<th>Reti ammesse</th>' : ''}<th>Azioni</th></tr>
+    ${(() => { let ult = null; return [...D.aule].sort((x, y) => (x.sedi?.nome || '').localeCompare(y.sedi?.nome || '') || x.nome.localeCompare(y.nome)).map(a => { const testa = a.sede_id !== ult ? (ult = a.sede_id, `<tr class="sede-riga"><td colspan="3">${esc(a.sedi?.nome)}</td></tr>`) : ''; return testa + `<tr><td>${esc(a.nome)}${a.capienza ? '<br><small>capienza ' + esc(a.capienza) + '</small>' : ''}</td>
       ${FUNZIONI.qr ? `<td>${(a.reti_ammesse || []).map(r => `${esc(r.ip_pubblico)} ${esc(r.etichetta || '')} <button class="pic pe" onclick="delRete('${r.id}')">Rimuovi rete</button>`).join('<br>') || '<span class="muted">nessuna</span>'}</td>` : ''}
-      <td>${FUNZIONI.qr ? `<button class="pic pri" onclick="reteQui('${a.id}')">Usa la rete attuale</button><a class="pic" href="schermo.html?t=${un(a.schermi)?.token}" target="_blank">Apri schermo</a>` : ''}<button class="pic" onclick="modAula('${a.id}')">Modifica</button> <button class="pic pe" onclick="delAula('${a.id}')">Elimina</button></td></tr>`).join('')}
+      <td>${FUNZIONI.qr ? `<button class="pic pri" onclick="reteQui('${a.id}')">Usa la rete attuale</button><a class="pic" href="schermo.html?t=${un(a.schermi)?.token}" target="_blank">Apri schermo</a>` : ''}<button class="pic" onclick="modAula('${a.id}')">Modifica</button> <button class="pic pe" onclick="delAula('${a.id}')">Elimina</button></td></tr>`; }).join(''); })()}
     </table></div>`;
   $('#fs').onsubmit = async e => { e.preventDefault(); chk(await sb.from('sedi').insert(fd(e.target))); tAule(); };
   $('#fa').onsubmit = async e => { e.preventDefault(); chk(await sb.from('aule').insert(fd(e.target))); tAule(); };

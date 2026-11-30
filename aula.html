@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0E5A45">
 <title>Presenze · Lezioni di oggi</title>
-<link rel="stylesheet" href="stile.css?v=6">
+<link rel="stylesheet" href="stile.css?v=7">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=3"></script><script src="common.js?v=2"></script>
 <style>
@@ -50,7 +50,7 @@ async function carica() {
   el.innerHTML = data.map(l => {
     const inCorso = new Date(l.inizio) <= n && new Date(l.fine) >= n;
     return `<div class="card azione lez"><div>
-      <h3>${esc(l.corso)} ${inCorso ? '<span class="chip ok">In corso</span>' : new Date(l.inizio) > n ? '<span class="chip warn">Sta per iniziare</span>' : '<span class="chip neu">Terminata</span>'}</h3>
+      <h3>${esc(l.corso)} ${inCorso ? '<span class="chip ok live">In corso</span>' : new Date(l.inizio) > n ? '<span class="chip warn">Sta per iniziare</span>' : '<span class="chip neu">Terminata</span>'}</h3>
       <p class="muted">${esc(l.aula)}${l.sede ? ' · ' + esc(l.sede) : ''} · ${ora(l.inizio)}–${ora(l.fine)}</p></div>
       <div class="az"><a class="btn" href="cattedra.html?l=${l.id}">Apri la cattedra</a></div></div>`;
   }).join('');
