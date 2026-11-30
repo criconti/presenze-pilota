@@ -45,14 +45,12 @@ async function carica() {
     app.innerHTML = `<div class="cat"><h1>Cattedra</h1><div class="warn">Nessuna lezione attiva in questo momento. <a href="aula.html">Torna alla pagina delle lezioni</a>.</div></div>`;
     return;
   }
-  const ora = Date.now();
   const richiesta = new URLSearchParams(location.search).get('l');
-  const inCorso = LEZ.find(l => new Date(l.inizio) <= ora && new Date(l.fine) >= ora);
-  const prossima = LEZ.find(l => new Date(l.fine) >= ora) || LEZ[LEZ.length - 1];
-  lezId = (LEZ.find(l => l.id === richiesta) || inCorso || prossima).id;
+  const scelta = LEZ.find(l => l.id === richiesta);
+  if (!scelta) { location.replace('aula.html'); return; }   // la lezione si sceglie solo dalla pagina Lezioni
+  lezId = scelta.id;
   app.innerHTML = `<div class="cat">
-    <div class="riga"><select id="lez" style="flex:1;min-width:240px" aria-label="Lezione">${LEZ.map(l =>
-      `<option value="${l.id}">${fmt(l.inizio)} · ${esc(l.corso)} · ${esc(l.aula)}</option>`).join('')}</select>
+    <div class="riga"><div style="flex:1;min-width:240px"><b style="font-size:1.1rem">${esc(scelta.corso)}</b><br><span class="muted">${esc(scelta.aula)}${scelta.sede ? ' · ' + esc(scelta.sede) : ''} · ${hm(scelta.inizio)}–${hm(scelta.fine)}</span></div>
       <a class="btn sec" href="aula.html" style="text-decoration:none;display:inline-flex;align-items:center">Lezioni</a><button class="sec" onclick="esci()">Esci</button></div>
     <label for="cod">Passa il ciondolo sul lettore. Se non legge, scrivi qui il numero stampato e premi Invio.</label>
     <input id="cod" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Numero ciondolo">
@@ -60,8 +58,6 @@ async function carica() {
     <div class="kpi"><div><b id="k-pres">0</b><span>Presenti ora</span></div><div><b id="k-usc">0</b><span>Usciti</span></div><div><b id="k-tot">0</b><span>Totale passaggi</span></div></div>
     <h2>Ultimi passaggi</h2><div class="tab-wrap"><table><thead><tr><th>Studente</th><th>Matricola</th><th>Entrata</th><th>Uscita</th></tr></thead><tbody id="elenco"></tbody></table></div>
     <p class="piede"><small>Primo passaggio = entrata, secondo = uscita. Un errore si corregge col pulsante "Annulla".</small></p></div>`;
-  $('#lez').value = lezId;
-  $('#lez').onchange = e => { lezId = e.target.value; ripristina(); elenco(); $('#cod').focus(); };
   $('#cod').addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
@@ -82,6 +78,7 @@ function suono(ok) {
     o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + (ok ? .12 : .35));
   } catch {}
 }
+const hm = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 const ora = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 function mostra(cl, html, ms) {
