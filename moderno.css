@@ -99,3 +99,9 @@ footer.piede-az a:hover{color:var(--verde-scuro)}
 
 button .xls{margin-right:6px;flex:none}
 button.sec:has(.xls){display:inline-flex;align-items:center}
+
+.ico{flex:none;opacity:.8}
+.shell nav button,.shell nav a.btn{display:flex;align-items:center;gap:10px}
+.shell nav button.on .ico{opacity:1}
+a.pic .ico,span.pic .ico{margin-right:6px;width:15px;height:15px}
+a.btn.grande .ico{margin-left:10px;width:20px;height:20px}
