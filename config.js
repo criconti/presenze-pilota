@@ -15,4 +15,4 @@ const BRAND = {
 
 // Funzioni attive. Il sistema principale e' il ciondolo alla cattedra.
 // qr: true riattiva il QR da telefono come riserva (schermo QR, reti dell'aula, anomalie, impostazioni QR).
-const FUNZIONI = { qr: false };
+const FUNZIONI = { qr: false, giustificazioni: false };   // giustificazioni: servivano allo studente con il telefono

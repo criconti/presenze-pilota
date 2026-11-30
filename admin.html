@@ -5,9 +5,10 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
+<link rel="stylesheet" href="moderno.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="config.js?v=4"></script><script src="common.js?v=2"></script>
+<script src="config.js?v=5"></script><script src="common.js?v=2"></script>
 </head><body><header id="brand"></header><main id="app" class="larga"><p>Caricamento…</p></main>
 <script>
 const app = $('#app');
@@ -21,9 +22,9 @@ avvia(app, async () => {
     return;
   }
   app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['iscritti','Iscrizioni ai corsi'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Amministratori'],['operatori','Operatori'],['impost','Impostazioni']]
-      .filter(([k]) => FUNZIONI.qr || !['anomalie', 'impost'].includes(k))
+      .filter(([k]) => (FUNZIONI.qr || !['anomalie', 'impost'].includes(k)) && (FUNZIONI.giustificazioni || k !== 'giust'))
       .map(([k, n]) => `<button data-t="${k}" onclick="nav('${k}')">${n}</button>`).join('')}
-      <a class="btn sec" href="aula.html" style="text-decoration:none;display:block;margin-top:6px;padding:10px 16px;text-align:center">Pagina aula</a><button class="sec" onclick="esci()">Esci</button></nav><div id="view"></div></div>`;
+      <a class="btn quieto primo" href="aula.html">Pagina aula</a><button class="quieto" onclick="esci()">Esci</button></nav><div id="view"></div></div>`;
   V = $('#view');
   nav('aule');
 });
@@ -36,6 +37,7 @@ function menu(apri) {
 function nav(t) {
   document.querySelectorAll('nav button[data-t]').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); if (on) $('#voce').textContent = b.textContent; });
   menu(false);
+  V.classList.remove('entra'); void V.offsetWidth; V.classList.add('entra');
   V.innerHTML = '<p>Caricamento…</p>';
   TABS[t]().catch(e => { V.innerHTML = `<div class="err">${esc(e.message || e)}</div>`; });
 }
@@ -144,7 +146,10 @@ async function delCorso(id) {
 /* ---------- STUDENTI ---------- */
 async function tStudenti() {
   await loadBase();
-  V.innerHTML = `<h2>Importa studenti</h2>
+  V.innerHTML = `<h2>Aggiungi uno studente</h2>
+    <form id="ns" class="riga"><input name="matricola" placeholder="Matricola" required style="width:130px"><input name="cognome" placeholder="Cognome" required><input name="nome" placeholder="Nome" required>
+      <select name="corso" title="Iscrivilo subito a un corso"><option value="">Non iscrivere a nessun corso</option>${opt(D.corsi, c => 'Iscrivi a: ' + c.nome)}</select><button>Aggiungi</button></form><div id="nsr"></div>
+    <h2>Importa studenti</h2>
     <p>Una riga per studente, dall'elenco ufficiale: <code>matricola ; cognome ; nome</code>. Da Excel: copia le 3 colonne e incollale qui sotto, oppure carica un file .csv. Gli studenti vengono iscritti al corso scelto. La matricola identifica la persona: se una riga contraddice uno studente gia' presente, non viene importata e te lo segnalo.</p>
     <div class="riga"><select id="ic">${opt(D.corsi, c => c.nome)}</select><input type="file" id="f" accept=".csv,.txt"></div>
     <textarea id="t" rows="8" placeholder="123456;Rossi;Mario"></textarea>
@@ -152,8 +157,29 @@ async function tStudenti() {
     <h2>Elenco studenti</h2>
     <div class="riga"><input id="cerca" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoStud()"></div><div id="elenco">Caricamento…</div>`;
   $('#f').onchange = async e => { $('#t').value = await e.target.files[0].text(); };
+  $('#ns').onsubmit = aggiungiStudente;
   S = await all(() => sb.from('studenti').select('id,matricola,cognome,nome').order('cognome').order('id'));
   elencoStud();
+}
+async function aggiungiStudente(e) {
+  e.preventDefault();
+  const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, x.trim()]));
+  let st = S.find(x => x.matricola === v.matricola);
+  if (st && (norm(st.cognome) !== norm(v.cognome) || norm(st.nome) !== norm(v.nome))) {
+    return alert(`La matricola ${v.matricola} e' gia' di ${st.cognome} ${st.nome}: non la sovrascrivo. Controlla i dati.`);
+  }
+  if (!st) {
+    const r = await sb.from('studenti').insert({ matricola: v.matricola, cognome: v.cognome, nome: v.nome }).select('id,matricola,cognome,nome').single();
+    if (r.error) return alert('Errore: ' + r.error.message + (/null value|email/i.test(r.error.message) ? '\nHai eseguito lo script aggiornamento_08.sql in Supabase?' : ''));
+    st = r.data; S.push(st); S.sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
+  }
+  if (v.corso) {
+    const r2 = await sb.from('iscrizioni').upsert({ corso_id: v.corso, studente_id: st.id }, { onConflict: 'corso_id,studente_id' });
+    if (r2.error) return alert('Errore: ' + r2.error.message);
+  }
+  const c = D.corsi.find(x => x.id === v.corso);
+  $('#nsr').innerHTML = `<div class="ok">Aggiunto <b>${esc(st.cognome)} ${esc(st.nome)}</b>${c ? ' e iscritto a ' + esc(c.nome) : ''}.</div>`;
+  e.target.reset(); elencoStud();
 }
 let S = [];
 function elencoStud() {
@@ -232,14 +258,14 @@ async function tIscritti() {
   V.innerHTML = `<h2>Iscrizioni ai corsi</h2>
     <p class="muted">Scegli il corso e spunta gli studenti che lo frequentano: ogni spunta e' salvata subito. Per i corsi con gli stessi studenti di un altro, usa "Copia".</p>
     <div class="riga"><select id="isc-c" onchange="caricaIscritti()">${opt(D.corsi, c => c.nome)}</select><span id="isc-n" class="chip ok"></span></div>
-    <div class="card"><b>Copia da un altro corso</b>
-      <div class="riga"><select id="isc-da">${opt(D.corsi, c => c.nome)}</select><button class="sec" onclick="copiaIscritti()">Aggiungi tutti i suoi iscritti a questo corso</button></div><div id="isc-ris"></div></div>
-    <div class="card"><b>Nuovo studente (viene iscritto a questo corso)</b>
-      <form id="isc-f" class="riga"><input name="matricola" placeholder="Matricola" required style="width:130px"><input name="cognome" placeholder="Cognome" required><input name="nome" placeholder="Nome" required><button>Aggiungi e iscrivi</button></form></div>
-    <div class="riga"><input id="isc-q" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoIscritti()" style="flex:1;min-width:220px"></div>
+    <div class="riga"><input id="isc-q" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoIscritti()" style="flex:1;min-width:220px">
+      <button class="sec" onclick="tutti(true)">Seleziona tutti</button><button class="sec" onclick="tutti(false)">Deseleziona tutti</button></div>
+    <p class="muted" style="margin:.2em 0">Gli studenti si aggiungono dalla scheda <b>Studenti</b>. Qui scegli quali frequentano questo corso: solo loro potranno timbrare.</p>
+    <details class="copia"><summary class="quieto">Copia gli iscritti da un altro corso…</summary>
+      <div class="riga"><select id="isc-da">${opt(D.corsi, c => c.nome)}</select><button class="sec" onclick="copiaIscritti()">Aggiungili a questo corso</button></div></details>
+    <div id="isc-ris"></div>
     <div id="isc-el"></div>`;
   if (PRE && D.corsi.some(c => c.id === PRE)) $('#isc-c').value = PRE;
-  $('#isc-f').onsubmit = nuovoIscritto;
   await caricaIscritti();
 }
 async function caricaIscritti() {
@@ -281,23 +307,20 @@ async function copiaIscritti() {
   await caricaIscritti();
   $('#isc-ris').innerHTML = `<div class="ok">Aggiunti <b>${nuovi.length}</b> studenti.</div>`;
 }
-async function nuovoIscritto(e) {
-  e.preventDefault();
-  const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, x.trim()]));
-  const corso = $('#isc-c').value;
-  if (!corso) return alert('Crea prima un corso.');
-  let st = S.find(x => x.matricola === v.matricola);
-  if (st && (norm(st.cognome) !== norm(v.cognome) || norm(st.nome) !== norm(v.nome))) {
-    return alert(`La matricola ${v.matricola} e' gia' di ${st.cognome} ${st.nome}: non la sovrascrivo. Controlla i dati.`);
+async function tutti(si) {
+  const corso = $('#isc-c').value; if (!corso) return;
+  const q = ($('#isc-q')?.value || '').toLowerCase().trim();
+  const vis = q ? S.filter(x => [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) : S;
+  const ids = vis.map(x => x.id).filter(id => si ? !ISC.has(id) : ISC.has(id));
+  if (!ids.length) return;
+  if (!confirm((si ? 'Iscrivere ' : 'Togliere dall\'iscrizione ') + ids.length + ' studenti' + (q ? ' (quelli trovati dalla ricerca)' : '') + '?')) return;
+  for (let i = 0; i < ids.length; i += 300) {
+    const part = ids.slice(i, i + 300);
+    const r = si ? await sb.from('iscrizioni').upsert(part.map(id => ({ corso_id: corso, studente_id: id })), { onConflict: 'corso_id,studente_id' })
+                 : await sb.from('iscrizioni').delete().eq('corso_id', corso).in('studente_id', part);
+    if (r.error) return alert('Errore: ' + r.error.message);
   }
-  if (!st) {
-    const r = await sb.from('studenti').insert({ matricola: v.matricola, cognome: v.cognome, nome: v.nome }).select('id,matricola,cognome,nome').single();
-    if (r.error) return alert('Errore: ' + r.error.message + (/null value|email/i.test(r.error.message) ? '\nHai eseguito lo script aggiornamento_08.sql in Supabase?' : ''));
-    st = r.data; S.push(st); S.sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
-  }
-  const r2 = await sb.from('iscrizioni').upsert({ corso_id: corso, studente_id: st.id }, { onConflict: 'corso_id,studente_id' });
-  if (r2.error) return alert('Errore: ' + r2.error.message);
-  ISC.add(st.id); e.target.reset(); elencoIscritti();
+  await caricaIscritti();
 }
 
 /* ---------- AMMINISTRATORI ---------- */
@@ -396,9 +419,9 @@ async function righeLezione(id) {
       : g ? (g.stato === 'accettata' ? 'Assente giustificato' : g.stato === 'in_attesa' ? 'Assente (giust. in attesa)' : 'Assente')
       : 'Assente';
     return [s.matricola, s.cognome, s.nome, stato, p ? fmt(p.creato_il) : '', p?.uscita ? fmt(p.uscita) : '',
-      ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), g?.motivo || ''];
+      ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), ...(FUNZIONI.giustificazioni ? [g?.motivo || ''] : [])];
   });
-  return { l, righe, sid: studs.map(s => s.id), intest: ['Matricola', 'Cognome', 'Nome', 'Stato', 'Entrata', 'Uscita', ...(FUNZIONI.qr ? ['Rete aula', 'Anomalia'] : []), 'Giustificazione'] };
+  return { l, righe, sid: studs.map(s => s.id), intest: ['Matricola', 'Cognome', 'Nome', 'Stato', 'Entrata', 'Uscita', ...(FUNZIONI.qr ? ['Rete aula', 'Anomalia'] : []), ...(FUNZIONI.giustificazioni ? ['Giustificazione'] : [])] };
 }
 async function mostra() {
   $('#pt').innerHTML = 'Caricamento…';

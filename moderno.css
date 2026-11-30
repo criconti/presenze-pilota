@@ -1,0 +1,83 @@
+/* Tema moderno: sobrio, verde, con gerarchia chiara. Si carica dopo stile.css e ne ridefinisce l'aspetto. */
+:root{
+  --carta:#F2F5F3; --foglio:#fff; --inchiostro:#10201A; --tenue:#5C6D65; --linea:#DCE4DF;
+  --verde:#0E5A45; --verde-scuro:#093F31; --verde-chiaro:#E1F2EA; --vivo:#1FA97A;
+  --blu:#2C6CB0; --blu-chiaro:#E4EEF9;
+  --raggio:14px;
+  --ombra:0 1px 2px rgba(16,32,26,.06),0 8px 24px -12px rgba(16,32,26,.18);
+  --font:"Segoe UI Variable Display","Avenir Next","SF Pro Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:var(--font);
+}
+body{font-family:var(--font);background:radial-gradient(1200px 500px at 85% -10%,#E3F1EA 0,transparent 60%),var(--carta)}
+h1,h2,h3{font-weight:650;letter-spacing:-.02em}
+h1{font-size:clamp(1.8rem,4.5vw,2.4rem)}
+h2{font-size:1.15rem;margin:1.6em 0 .6em}
+
+/* intestazione */
+#brand{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--linea);position:sticky;top:0;z-index:5}
+.brand-testo b{font:700 1.2rem var(--font);letter-spacing:.01em}
+.brand-segno{border-radius:9px;background:linear-gradient(135deg,var(--verde),var(--vivo))}
+
+/* superfici */
+.card,.tab-wrap,.kpi div,.esito-ok{border-radius:var(--raggio);border-color:var(--linea);box-shadow:var(--ombra)}
+.card.azione{border-left-width:4px}
+th{background:#F7FAF8}
+tbody tr,table tr{transition:background .15s}
+table tr:hover td{background:#F7FAF8}
+
+/* pulsanti: il principale e' pieno e grande, il resto e' quieto */
+button,.btn{border-radius:11px;transition:transform .12s,background .15s,box-shadow .15s,border-color .15s;box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
+button:hover,.btn:hover{box-shadow:0 6px 16px -8px rgba(14,90,69,.7)}
+button:active,.btn:active{transform:scale(.97);box-shadow:none}
+button.sec,a.btn.sec{background:#fff;border:1px solid var(--linea);box-shadow:none;color:var(--inchiostro)}
+button.sec:hover,a.btn.sec:hover{background:var(--verde-chiaro);box-shadow:none;border-color:#B9D9CA}
+/* azioni minori: quasi invisibili, si leggono come testo */
+.quieto,button.quieto{background:transparent;border:0;box-shadow:none;color:var(--tenue);font-weight:500;min-height:36px;padding:6px 10px;text-decoration:none;border-radius:8px}
+.quieto:hover,button.quieto:hover{background:rgba(14,90,69,.08);color:var(--verde-scuro);box-shadow:none}
+button.pic,a.pic{border-radius:9px;transition:background .15s,border-color .15s}
+/* pulsante grande per l'azione principale della pagina */
+.grande{font-size:1.15rem;padding:16px 26px;min-height:56px;border-radius:14px;box-shadow:0 10px 24px -12px rgba(14,90,69,.8)}
+
+input,select,textarea{border-radius:10px;border-color:#C5D1CA;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--verde);box-shadow:0 0 0 4px rgba(31,169,122,.18);outline:none}
+
+/* menu del pannello admin: voce attiva a pillola, le altre scorrono appena al passaggio */
+.shell nav button{transition:background .15s,transform .15s;border-radius:10px}
+.shell nav button:hover{transform:translateX(3px)}
+.shell nav button.on{background:linear-gradient(135deg,var(--verde),#12755A);box-shadow:0 8px 18px -10px rgba(14,90,69,.9)}
+.shell nav button.on:hover{transform:none}
+.shell nav .quieto{margin-top:4px;text-align:left}
+.shell nav .quieto.primo{margin-top:16px}
+
+/* cambio scheda: il contenuto compare con una dissolvenza breve */
+@keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#view.entra{animation:entra .22s ease-out}
+
+/* chip */
+.chip{font-weight:600}
+.chip.neu{background:#E9EEEB}
+
+/* ---------- pagina cattedra: il timbro ---------- */
+#esito{border-radius:20px;box-shadow:var(--ombra);transition:background .2s,border-color .2s}
+#esito.ent{background:linear-gradient(160deg,#E1F2EA,#F2FAF6);border-color:#9AD2B8}
+#esito.usc{background:linear-gradient(160deg,var(--blu-chiaro),#F3F8FD);border-color:#A8C6E6}
+#esito.ent>div,#esito.usc>div{animation:timbro .38s cubic-bezier(.2,1.4,.4,1)}
+#esito.ent .az::before,#esito.usc .az::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.55em;background:currentColor;vertical-align:baseline}
+#esito.ent .az{color:var(--verde)}
+#esito.usc .az{color:var(--blu)}
+@keyframes timbro{0%{opacity:0;transform:scale(1.18) rotate(-1.5deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+.kpi b{font-family:var(--font);font-weight:700;letter-spacing:-.03em;transition:color .2s}
+#cod{border-radius:16px;border-width:2px;box-shadow:var(--ombra)}
+.pronto{display:inline-flex;align-items:center;gap:.6em}
+.pronto::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--vivo);animation:pulsa 1.8s ease-in-out infinite}
+
+/* ---------- pagina lezioni ---------- */
+.lez{transition:transform .18s,box-shadow .18s}
+.lez:not(.chiusa):hover{transform:translateY(-2px);box-shadow:0 14px 30px -16px rgba(16,32,26,.35)}
+.card.chiusa{box-shadow:none}
+
+@media (prefers-reduced-motion:reduce){#view.entra,#esito>div{animation:none!important}}
+details.copia{margin:6px 0 10px}
+details.copia summary{cursor:pointer;list-style:none;display:inline-block;font-size:.92rem}
+details.copia summary::-webkit-details-marker{display:none}
+details.copia[open] summary{color:var(--verde-scuro)}

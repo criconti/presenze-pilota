@@ -5,8 +5,9 @@
 <title>Presenze · Cattedra</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
+<link rel="stylesheet" href="moderno.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=4"></script><script src="common.js?v=2"></script>
+<script src="config.js?v=5"></script><script src="common.js?v=2"></script>
 <style>
 .cat{max-width:900px;margin:0 auto}
 #cod{width:100%;font-size:1.6rem;padding:16px;text-align:center;letter-spacing:.06em;border:2px solid var(--verde)}
@@ -52,7 +53,7 @@ async function carica() {
   lezId = scelta.id;
   app.innerHTML = `<div class="cat">
     <div class="riga"><div style="flex:1;min-width:240px"><b style="font-size:1.1rem">${esc(scelta.corso)}</b><br><span class="muted">${esc(scelta.aula)}${scelta.sede ? ' · ' + esc(scelta.sede) : ''} · ${hm(scelta.inizio)}–${hm(scelta.fine)}</span></div>
-      <a class="btn sec" href="aula.html" style="text-decoration:none;display:inline-flex;align-items:center">Lezioni</a><button class="sec" onclick="esci()">Esci</button></div>
+      <a class="btn sec" href="aula.html" style="text-decoration:none;display:inline-flex;align-items:center">Cambia lezione</a><button class="quieto" onclick="esci()">Esci</button></div>
     <label for="cod">Passa il ciondolo sul lettore. Se non legge, scrivi qui il numero stampato e premi Invio.</label>
     <input id="cod" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Numero ciondolo">
     <div id="esito" aria-live="polite"><span class="pronto">Pronto: passa il primo ciondolo.</span></div>
