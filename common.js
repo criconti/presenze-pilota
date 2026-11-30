@@ -54,3 +54,14 @@ function mostraLogin(el, nota) {
 }
 
 function esci() { sb.auth.signOut().then(() => { location.href = location.pathname; }); }
+
+// Piede di pagina con i dati del fornitore
+function piede() {
+  if (document.body.classList.contains('schermo') || typeof AZIENDA === 'undefined') return;
+  const f = document.createElement('footer');
+  f.className = 'piede-az';
+  f.innerHTML = `<b>${esc(BRAND.nome)}</b> è un servizio di <b>${esc(AZIENDA.nome)}</b> · P.IVA ${esc(AZIENDA.piva)}<br>
+    <a href="mailto:${esc(AZIENDA.email)}">${esc(AZIENDA.email)}</a> · <a href="tel:${esc(AZIENDA.tel.replace(/\s/g, ''))}">${esc(AZIENDA.tel)}</a>`;
+  document.body.appendChild(f);
+}
+document.addEventListener('DOMContentLoaded', piede);

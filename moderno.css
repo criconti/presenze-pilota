@@ -89,3 +89,7 @@ details.copia[open] summary{color:var(--verde-scuro)}
 .seg button.on{background:#fff;color:var(--inchiostro);box-shadow:var(--ombra)}
 span.pic{display:inline-flex;align-items:center;font-size:.86rem;font-weight:600;min-height:36px;padding:6px 12px;border-radius:9px;border:1px solid var(--linea);background:#fff}
 a.pic.pri{text-decoration:none}
+
+footer.piede-az{max-width:1120px;margin:48px auto 0;padding:18px 16px 28px;border-top:1px solid var(--linea);text-align:center;color:var(--tenue);font-size:.86rem;line-height:1.7}
+footer.piede-az a{color:var(--tenue)}
+footer.piede-az a:hover{color:var(--verde-scuro)}
