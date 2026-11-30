@@ -81,3 +81,11 @@ details.copia{margin:6px 0 10px}
 details.copia summary{cursor:pointer;list-style:none;display:inline-block;font-size:.92rem}
 details.copia summary::-webkit-details-marker{display:none}
 details.copia[open] summary{color:var(--verde-scuro)}
+
+/* scelta a due voci (Amministratori / Operatori) */
+.seg{display:inline-flex;gap:4px;padding:4px;background:#E4ECE7;border-radius:12px}
+.seg button{background:transparent;color:var(--tenue);box-shadow:none;min-height:38px;padding:6px 18px;border-radius:9px;font-weight:600}
+.seg button:hover{background:rgba(255,255,255,.6);box-shadow:none}
+.seg button.on{background:#fff;color:var(--inchiostro);box-shadow:var(--ombra)}
+span.pic{display:inline-flex;align-items:center;font-size:.86rem;font-weight:600;min-height:36px;padding:6px 12px;border-radius:9px;border:1px solid var(--linea);background:#fff}
+a.pic.pri{text-decoration:none}

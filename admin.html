@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=1">
+<link rel="stylesheet" href="moderno.css?v=2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=5"></script><script src="common.js?v=2"></script>
@@ -21,7 +21,7 @@ avvia(app, async () => {
     app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questo account non e' abilitato come amministratore.</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
     return;
   }
-  app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['iscritti','Iscrizioni ai corsi'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Amministratori'],['operatori','Operatori'],['impost','Impostazioni']]
+  app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['iscritti','Iscrizioni ai corsi'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Accessi'],['impost','Impostazioni']]
       .filter(([k]) => (FUNZIONI.qr || !['anomalie', 'impost'].includes(k)) && (FUNZIONI.giustificazioni || k !== 'giust'))
       .map(([k, n]) => `<button data-t="${k}" onclick="nav('${k}')">${n}</button>`).join('')}
       <a class="btn quieto primo" href="aula.html">Pagina aula</a><button class="quieto" onclick="esci()">Esci</button></nav><div id="view"></div></div>`;
@@ -29,7 +29,7 @@ avvia(app, async () => {
   nav('aule');
 });
 
-const TABS = { aule: tAule, corsi: tCorsi, studenti: tStudenti, iscritti: tIscritti, lezioni: tLezioni, presenze: tPresenze, anomalie: tAnomalie, giust: tGiust, admin: tAdmin, operatori: tOperatori, impost: tImpost };
+const TABS = { aule: tAule, corsi: tCorsi, studenti: tStudenti, iscritti: tIscritti, lezioni: tLezioni, presenze: tPresenze, anomalie: tAnomalie, giust: tGiust, admin: tAccessi, impost: tImpost };
 function menu(apri) {
   const n = $('#menu'), o = typeof apri === 'boolean' ? apri : !n.classList.contains('aperto');
   n.classList.toggle('aperto', o); $('#burger').setAttribute('aria-expanded', o);
@@ -48,6 +48,10 @@ const un = x => [].concat(x || [])[0];
 const ETANOM = { rete_non_ammessa: 'Rete non ammessa', dispositivo_condiviso: 'Stesso telefono di un altro studente' };
 const etAnom = a => (a || '').split(',').map(x => ETANOM[x] || x).join(' + ');
 const statoLez = l => { const n = Date.now(), i = new Date(l.inizio).getTime(), f = new Date(l.fine).getTime(); return n > f ? ['Terminata', 'no'] : n >= i ? ['In corso', 'ok'] : ['In programma', 'warn']; };
+const rilevabile = l => { const n = Date.now(); return n <= new Date(l.fine).getTime() && n >= new Date(l.inizio).getTime() - 2 * 36e5; };
+const linkRilev = (l, cls = 'pic pri') => rilevabile(l)
+  ? `<a class="${cls}" href="cattedra.html?l=${l.id}">Rilevazione presenze</a>`
+  : `<span class="${cls.replace(' pri', '')}" style="opacity:.45;cursor:not-allowed" title="${Date.now() > new Date(l.fine).getTime() ? 'Lezione terminata' : 'Disponibile da 2 ore prima dell\'inizio'}">Rilevazione presenze</span>`;
 const chipLez = l => { const [t, c] = statoLez(l); return `<span class="chip ${c}${t === 'In corso' ? ' live' : ''}">${t}</span>`; };
 const chip = s => `<span class="chip ${s.includes('verificare') ? 'warn' : s.startsWith('Presente') ? 'ok' : s.includes('giustificato') ? 'neu' : 'no'}">${esc(s)}</span>`;
 
@@ -324,10 +328,18 @@ async function tutti(si) {
 }
 
 /* ---------- AMMINISTRATORI ---------- */
-async function tAdmin() {
+let ACC = 'admin';
+async function tAccessi(r) {
+  if (typeof r === 'string') ACC = r;
+  V.innerHTML = `<h2>Chi puo' accedere</h2>
+    <div class="seg" role="tablist"><button class="${ACC === 'admin' ? 'on' : ''}" onclick="tAccessi('admin')">Amministratori</button><button class="${ACC === 'operatori' ? 'on' : ''}" onclick="tAccessi('operatori')">Operatori</button></div>
+    <div id="acc" style="margin-top:14px"></div>`;
+  await (ACC === 'admin' ? rAdmin : rOperatori)($('#acc'));
+}
+async function rAdmin(el) {
   const r = await sb.rpc('elenco_admin');
-  if (r.error) { V.innerHTML = `<div class="err">${esc(r.error.message)}<br><small>Hai eseguito lo script aggiornamento_04.sql in Supabase?</small></div>`; return; }
-  V.innerHTML = `<h2>Amministratori</h2>
+  if (r.error) { el.innerHTML = `<div class="err">${esc(r.error.message)}<br><small>Hai eseguito lo script aggiornamento_04.sql in Supabase?</small></div>`; return; }
+  el.innerHTML = `
     <p>Chi e' qui puo' vedere e modificare tutto. Per aggiungere un collega: 1) deve aprire questa pagina e accedere con la sua email (vedra' "Accesso non abilitato", e' normale); 2) tu scrivi qui la sua email.</p>
     <form id="fadm" class="riga"><input name="email" type="email" placeholder="email.collega@unito.it" required><button>Aggiungi amministratore</button></form>
     <div class="tab-wrap"><table><tr><th>Email</th><th></th></tr>
@@ -337,7 +349,7 @@ async function tAdmin() {
     const x = await sb.rpc('aggiungi_admin', { p_email: new FormData(e.target).get('email') });
     if (x.error) return alert('Errore: ' + x.error.message);
     if (!x.data.ok) return alert(x.data.errore);
-    tAdmin();
+    tAccessi('admin');
   };
 }
 async function delAdmin(id, email) {
@@ -345,13 +357,13 @@ async function delAdmin(id, email) {
   const x = await sb.rpc('rimuovi_admin', { p_user: id });
   if (x.error) return alert('Errore: ' + x.error.message);
   if (!x.data.ok) return alert(x.data.errore);
-  tAdmin();
+  tAccessi('admin');
 }
 
-async function tOperatori() {
+async function rOperatori(el) {
   const r = await sb.rpc('elenco_operatori');
-  if (r.error) { V.innerHTML = `<div class="err">${esc(r.error.message)}<br><small>Hai eseguito lo script aggiornamento_07.sql in Supabase?</small></div>`; return; }
-  V.innerHTML = `<h2>Operatori</h2>
+  if (r.error) { el.innerHTML = `<div class="err">${esc(r.error.message)}<br><small>Hai eseguito lo script aggiornamento_07.sql in Supabase?</small></div>`; return; }
+  el.innerHTML = `
     <p>Professori e addetti che preparano l'aula: possono solo scegliere la lezione attiva e usare la Cattedra (ciondoli), senza vedere altro. Per aggiungere una persona: 1) deve aprire <a href="aula.html">aula.html</a> e accedere con la sua email (vedra' "Accesso non abilitato", e' normale); 2) tu scrivi qui la sua email.</p>
     <form id="fop" class="riga"><input name="email" type="email" placeholder="email.operatore@esempio.it" required><button>Aggiungi operatore</button></form>
     <div class="tab-wrap"><table><tr><th>Email</th><th></th></tr>
@@ -361,7 +373,7 @@ async function tOperatori() {
     const x = await sb.rpc('aggiungi_operatore', { p_email: new FormData(e.target).get('email') });
     if (x.error) return alert('Errore: ' + x.error.message);
     if (!x.data.ok) return alert(x.data.errore);
-    tOperatori();
+    tAccessi('operatori');
   };
 }
 async function delOperatore(id, email) {
@@ -369,7 +381,7 @@ async function delOperatore(id, email) {
   const x = await sb.rpc('rimuovi_operatore', { p_user: id });
   if (x.error) return alert('Errore: ' + x.error.message);
   if (!x.data.ok) return alert(x.data.errore);
-  tOperatori();
+  tAccessi('operatori');
 }
 
 /* ---------- LEZIONI ---------- */
@@ -382,7 +394,7 @@ async function tLezioni() {
     <div class="riga"><label>Inizio <input type="datetime-local" name="inizio" required></label><label>Fine <input type="datetime-local" name="fine" required></label>
     <label>Ripeti ogni settimana per <input type="number" name="n" value="1" min="1" max="30" style="width:70px"> volte</label><button>Crea</button></div></form>
     <div class="tab-wrap"><table><tr><th>Stato</th><th>Data</th><th>Fine</th><th>Corso</th><th>Aula</th><th>Tipo</th><th></th></tr>
-    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}</td><td><button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
+    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}</td><td>${linkRilev(l)} <button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
   $('#fl').onsubmit = async e => {
     e.preventDefault();
     const f = new FormData(e.target), n = Math.max(1, +f.get('n') || 1), rows = [];
@@ -400,8 +412,8 @@ async function delLez(id) { if (confirm('Eliminare la lezione e le sue presenze?
 let ULT = null;
 async function tPresenze() {
   await loadBase();
-  V.innerHTML = `<h2>Presenze</h2><div class="riga"><select id="pl">${D.lezioni.map(l => `<option value="${l.id}">${statoLez(l)[0] === 'Terminata' ? '[Terminata] ' : ''}${fmt(l.inizio)} · ${esc(l.corsi?.nome)} · ${esc(l.aule?.nome)}</option>`).join('')}</select>
-    <button onclick="mostra()">Mostra</button><button class="sec" onclick="xLezione()">Excel lezione</button><button class="sec" onclick="xCorso()">Excel corso intero</button></div><div id="pt"></div>`;
+  V.innerHTML = `<h2>Presenze</h2><div class="riga"><select id="pl" onchange="mostra()">${D.lezioni.map(l => `<option value="${l.id}">${statoLez(l)[0] === 'Terminata' ? '[Terminata] ' : ''}${fmt(l.inizio)} · ${esc(l.corsi?.nome)} · ${esc(l.aule?.nome)}</option>`).join('')}</select>
+    <span id="pl-r"></span><button class="sec" onclick="xLezione()">Excel lezione</button><button class="sec" onclick="xCorso()">Excel corso intero</button></div><div id="pt"></div>`;
   if (D.lezioni.length) mostra();
 }
 async function righeLezione(id) {
@@ -412,12 +424,17 @@ async function righeLezione(id) {
     all(() => sb.from('giustificazioni').select('*').eq('lezione_id', id).order('id'))
   ]);
   const pm = new Map(pre.map(p => [p.studente_id, p])), gm = new Map(gi.map(g => [g.studente_id, g]));
-  const studs = isc.map(i => i.studenti).filter(Boolean).sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
+  const iscritti = isc.map(i => i.studenti).filter(Boolean), insieme = new Set(iscritti.map(x => x.id));
+  const fuori = pre.map(p => p.studente_id).filter(x => !insieme.has(x));
+  let extra = [];
+  if (fuori.length) { const q = await sb.from('studenti').select('id,matricola,cognome,nome').in('id', fuori); if (q.error) throw q.error; extra = q.data; }
+  const studs = [...iscritti, ...extra].sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
   const righe = studs.map(s => {
     const p = pm.get(s.id), g = gm.get(s.id);
-    const stato = p ? (p.anomalia ? 'Presente (da verificare)' : p.manuale ? 'Presente (inserita dal docente)' : 'Presente')
+    let stato = p ? (p.anomalia ? 'Presente (da verificare)' : p.manuale ? 'Presente (inserita dal docente)' : 'Presente')
       : g ? (g.stato === 'accettata' ? 'Assente giustificato' : g.stato === 'in_attesa' ? 'Assente (giust. in attesa)' : 'Assente')
       : 'Assente';
+    if (!insieme.has(s.id)) stato += ' - non iscritto';
     return [s.matricola, s.cognome, s.nome, stato, p ? fmt(p.creato_il) : '', p?.uscita ? fmt(p.uscita) : '',
       ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), ...(FUNZIONI.giustificazioni ? [g?.motivo || ''] : [])];
   });
@@ -425,6 +442,7 @@ async function righeLezione(id) {
 }
 async function mostra() {
   $('#pt').innerHTML = 'Caricamento…';
+  { const lz = D.lezioni.find(x => x.id === $('#pl').value); if (lz) $('#pl-r').innerHTML = linkRilev(lz); }
   ULT = await righeLezione($('#pl').value);
   const pres = ULT.righe.filter(r => r[3].startsWith('Presente')).length;
   const da = ULT.righe.filter(r => r[3].includes('verificare')).length;
@@ -457,7 +475,11 @@ async function xCorso() {
     all(() => sb.from('giustificazioni').select('lezione_id,studente_id,stato').in('lezione_id', ids).eq('stato', 'accettata').order('id'))
   ]);
   const P = new Map(pre.map(p => [p.lezione_id + p.studente_id, p])), G = new Set(gi.map(g => g.lezione_id + g.studente_id));
-  const studs = isc.map(i => i.studenti).filter(Boolean).sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
+  const iscritti = isc.map(i => i.studenti).filter(Boolean), insieme = new Set(iscritti.map(x => x.id));
+  const fuori = [...new Set(pre.map(p => p.studente_id).filter(x => !insieme.has(x)))];
+  let extra = [];
+  if (fuori.length) { const q = await sb.from('studenti').select('id,matricola,cognome,nome').in('id', fuori); if (q.error) return alert('Errore: ' + q.error.message); extra = q.data; }
+  const studs = [...iscritti, ...extra].sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
   const head = ['Matricola', 'Cognome', 'Nome', ...lez.map(l => fmt(l.inizio)), 'Presenze', 'Giustificate', '% frequenza'];
   const rows = studs.map(s => {
     let p = 0, g = 0;
