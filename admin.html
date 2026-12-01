@@ -431,16 +431,33 @@ async function rOperatori(el) {
   const r = await sb.rpc('elenco_operatori');
   if (r.error) { el.innerHTML = `<div class="err">${esc(r.error.message)}<br><small>Hai eseguito lo script aggiornamento_07.sql in Supabase?</small></div>`; return; }
   el.innerHTML = `
-    <p>Professori e addetti che preparano l'aula: possono solo scegliere la lezione attiva e usare la Cattedra (ciondoli), senza vedere altro. Per aggiungere una persona: 1) deve aprire <a href="aula.html">aula.html</a> e accedere con la sua email (vedra' "Accesso non abilitato", e' normale); 2) tu scrivi qui la sua email.</p>
-    <form id="fop" class="riga"><input name="email" type="email" placeholder="email.operatore@esempio.it" required><button>Aggiungi operatore</button></form>
+    <p>Professori e addetti che preparano l'aula: possono solo scegliere la lezione attiva e usare la Cattedra (ciondoli), senza vedere altro.<br><b>Per aggiungere una persona basta la sua email.</b> Le arriva un messaggio con un pulsante: lo apre e entra direttamente, senza altro da fare.</p>
+    <form id="fop" class="riga"><input name="email" type="email" placeholder="email.operatore@esempio.it" required><button>Aggiungi e invia invito</button></form><div id="mop"></div>
     <div class="tab-wrap"><table><tr><th>Email</th><th></th></tr>
     ${r.data.map(a => `<tr><td>${esc(a.email)}</td><td><button class="pic pe" onclick="delOperatore('${a.user_id}','${esc(a.email)}')">Rimuovi</button></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Nessun operatore ancora.</td></tr>'}</table></div>`;
   $('#fop').onsubmit = async e => {
     e.preventDefault();
-    const x = await sb.rpc('aggiungi_operatore', { p_email: new FormData(e.target).get('email') });
-    if (x.error) return alert('Errore: ' + x.error.message);
-    if (!x.data.ok) return alert(x.data.errore);
-    tAccessi('operatori');
+    const email = String(new FormData(e.target).get('email') || '').trim().toLowerCase();
+    const btn = e.target.querySelector('button'), msg = $('#mop');
+    btn.disabled = true; msg.innerHTML = '<p class="muted">Invio dell\'invito…</p>';
+    try {
+      // 1) l'invito: un link di accesso via email (crea anche l'account se non esiste)
+      const o = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: new URL('aula.html', location.href).href } });
+      if (o.error) throw new Error('Non riesco a inviare l\'email di invito: ' + o.error.message);
+      // 2) il permesso (se l'account e' appena nato serve un attimo)
+      let x;
+      for (let k = 0; k < 4; k++) {
+        await new Promise(r => setTimeout(r, k ? 1500 : 900));
+        x = await sb.rpc('aggiungi_operatore', { p_email: email });
+        if (x.error) throw new Error(x.error.message);
+        if (x.data.ok) break;
+      }
+      if (!x.data.ok) throw new Error(x.data.errore);
+      tAccessi('operatori');
+      setTimeout(() => { const m = $('#mop'); if (m) m.innerHTML = `<div class="ok"><b>Fatto.</b> A ${esc(email)} e' arrivata un'email con il pulsante per entrare. Se non la trova, deve guardare nello spam.</div>`; }, 400);
+    } catch (err) {
+      msg.innerHTML = `<div class="err">${esc(err.message)}</div>`; btn.disabled = false;
+    }
   };
 }
 async function delOperatore(id, email) {
