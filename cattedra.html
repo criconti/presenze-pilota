@@ -39,6 +39,24 @@ avvia(app, async () => {
   await carica();
 }, 'Accedi con l\'email del docente o dell\'amministratore.');
 
+
+// Postazione: una sola cattedra aperta per lezione, e al massimo tante lezioni quante le postazioni del contratto.
+const DEV = (() => { try { let d = sessionStorage.getItem('dev'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); sessionStorage.setItem('dev', d); } return d; } catch { return String(Math.random()).slice(2); } })();
+async function occupa() {
+  const { data, error } = await sb.rpc('occupa_cattedra', { p_lezione: lezId, p_device: DEV });
+  if (error || !data) return { ok: false, errore: error ? error.message : 'Nessuna risposta: controlla la connessione.' };
+  return data;
+}
+function bloccata(msg) {
+  app.innerHTML = `<div class="cat"><h1>Cattedra non disponibile</h1><div class="warn">${esc(msg)}</div>
+    <p><a class="btn sec" href="aula.html" style="text-decoration:none">Torna alle lezioni</a></p></div>`;
+}
+async function battito() {
+  const r = await occupa();
+  if (!r.ok && r.errore && !/connession/i.test(r.errore)) { bloccata(r.errore); }
+}
+async function libera() { try { await sb.rpc('libera_cattedra', { p_device: DEV }); } catch {} }
+
 async function carica() {
   const { data, error } = await sb.rpc('lezioni_attive');
   if (error) { app.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
@@ -51,9 +69,12 @@ async function carica() {
   const scelta = LEZ.find(l => l.id === richiesta);
   if (!scelta) { location.replace('aula.html'); return; }   // la lezione si sceglie solo dalla pagina Lezioni
   lezId = scelta.id;
+  const occ = await occupa();
+  if (!occ.ok) { bloccata(occ.errore); return; }
+  setInterval(battito, 20000);
   app.innerHTML = `<div class="cat">
     <div class="riga"><div style="flex:1;min-width:240px"><b style="font-size:1.1rem">${esc(scelta.corso)}</b><br><span class="muted">${esc(scelta.aula)}${scelta.sede ? ' · ' + esc(scelta.sede) : ''} · ${hm(scelta.inizio)}–${hm(scelta.fine)}</span></div>
-      <a class="btn sec" href="aula.html" style="text-decoration:none;display:inline-flex;align-items:center">Cambia lezione</a><button class="quieto" onclick="esci()">Esci</button></div>
+      <a class="btn sec" href="aula.html" onclick="libera()" style="text-decoration:none;display:inline-flex;align-items:center">Cambia lezione</a><button class="quieto" onclick="esci()">Esci</button></div>
     <label for="cod">Passa il ciondolo sul lettore. Se non legge, scrivi qui il numero stampato e premi Invio.</label>
     <input id="cod" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Numero ciondolo">
     <div id="esito" aria-live="polite"><span class="pronto">Pronto: passa il primo ciondolo.</span></div>
@@ -91,13 +112,14 @@ function mostra(cl, html, ms) {
 function ripristina() { mostra('', '<span class="pronto">Pronto: passa il prossimo ciondolo.</span>'); $('#cod').focus(); }
 
 async function passa(codice) {
-  const { data: r, error } = await sb.rpc('passaggio_ciondolo', { p_lezione: lezId, p_codice: codice });
+  const { data: r, error } = await sb.rpc('passaggio_ciondolo_cattedra', { p_lezione: lezId, p_codice: codice, p_device: DEV });
   if (error && /POSTAZIONI_ESAURITE/.test(error.message)) {
     suono(false);
     mostra('warn', `<div><div class="az">Postazioni esaurite</div><div class="sub">${esc(error.message.replace(/^.*POSTAZIONI_ESAURITE:\s*/, ''))}</div></div>`, 10000);
     return;
   }
   if (error || !r) { suono(false); mostra('err', `<div><div class="az">Errore</div><div class="sub">${esc(error?.message || 'Nessuna risposta: controlla la connessione e riprova.')}</div></div>`, 6000); return; }
+  if (r.bloccata) { suono(false); bloccata(r.errore); return; }
   if (r.sconosciuto) { suono(false); return abbina(r.codice); }
   const s = r.studente;
   if (!r.ok && r.non_iscritto) { suono(false); mostra('warn', `<div><div class="az">Non iscritto a questo corso</div><div class="nome">${esc(s.cognome)} ${esc(s.nome)}</div><div class="sub">Matricola ${esc(s.matricola)} · se e' giusto, segnalo dal pannello admin ("segna presente")</div></div>`, 8000); return; }
