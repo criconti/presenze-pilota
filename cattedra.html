@@ -92,6 +92,11 @@ function ripristina() { mostra('', '<span class="pronto">Pronto: passa il prossi
 
 async function passa(codice) {
   const { data: r, error } = await sb.rpc('passaggio_ciondolo', { p_lezione: lezId, p_codice: codice });
+  if (error && /POSTAZIONI_ESAURITE/.test(error.message)) {
+    suono(false);
+    mostra('warn', `<div><div class="az">Postazioni esaurite</div><div class="sub">${esc(error.message.replace(/^.*POSTAZIONI_ESAURITE:\s*/, ''))}</div></div>`, 10000);
+    return;
+  }
   if (error || !r) { suono(false); mostra('err', `<div><div class="az">Errore</div><div class="sub">${esc(error?.message || 'Nessuna risposta: controlla la connessione e riprova.')}</div></div>`, 6000); return; }
   if (r.sconosciuto) { suono(false); return abbina(r.codice); }
   const s = r.studente;
