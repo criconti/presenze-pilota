@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Present3 · Gestione</title>
+<meta name="theme-color" content="#0E5A45">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="stile.css?v=8">
+<link rel="stylesheet" href="moderno.css?v=11">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=7"></script><script src="common.js?v=4"></script>
+<style>
+.gest h2{margin-top:28px}
+.post{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.post .n{font:700 3rem/1 var(--font);min-width:64px;text-align:center}
+.post button{font-size:1.4rem;width:48px;height:48px;padding:0}
+.uso{margin:10px 0 0;color:var(--tenue)}
+.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.frm label{display:block;font-size:.85rem;color:var(--tenue);margin-bottom:3px}
+.frm input,.frm select{width:100%}
+.frm .largo{grid-column:1/-1}
+.rosso{color:#B3261E;font-weight:600}.giallo{color:#8A5A00;font-weight:600}
+td .az{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head><body><header id="brand"></header><main id="app" class="larga"><p>Caricamento…</p></main>
+<script>
+const app = $('#app');
+let LET = [], timer = null;
+
+avvia(app, async () => {
+  const { data: ok } = await sb.rpc('sono_proprietario');
+  if (!ok) {
+    app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questa pagina è riservata al titolare del servizio.</div><p><a href="admin.html">Torna all'admin</a> · <a href="#" onclick="esci();return false">Esci</a></p>`;
+    return;
+  }
+  app.innerHTML = `<div class="gest">
+    <div class="riga" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Gestione del servizio</h1>
+      <span><a class="btn sec" href="admin.html" style="text-decoration:none">Torna all'admin</a> <button class="quieto" onclick="esci()">Esci</button></span></div>
+    <h2>Postazioni del contratto</h2>
+    <div class="card"><p class="muted" style="margin-top:0">Una postazione = una lezione con la cattedra aperta alla volta. Il numero vale subito, appena lo cambi.</p>
+      <div class="post"><button class="sec" onclick="postazioni(-1)" aria-label="Una in meno">−</button><span class="n" id="np">…</span><button onclick="postazioni(1)" aria-label="Una in più">+</button><span id="msg"></span></div>
+      <p class="uso" id="uso"></p></div>
+    <h2>Lettori</h2><div id="kl"></div>
+    <div class="card"><form id="fl" class="frm"><input type="hidden" name="id">
+      <div><label>Nome (es. Lettore 1)</label><input name="nome" required></div>
+      <div><label>Modello</label><input name="modello"></div>
+      <div><label>Numero di serie</label><input name="seriale"></div>
+      <div><label>Formula</label><select name="formula"><option value="noleggio">Noleggio (Relax)</option><option value="venduto">Venduto (Standard)</option></select></div>
+      <div><label>Acquistato il</label><input type="date" name="acquistato_il"></div>
+      <div><label>Scadenza (garanzia o controllo)</label><input type="date" name="scadenza"></div>
+      <div><label>Stato</label><select name="stato"><option value="attivo">Attivo</option><option value="guasto">Guasto</option><option value="sostituito">Sostituito</option><option value="ritirato">Ritirato</option></select></div>
+      <div class="largo"><label>Note (dove si trova, a chi è assegnato…)</label><input name="note"></div>
+      <div class="largo"><button id="sv">Aggiungi lettore</button> <button type="button" class="sec" id="an" hidden onclick="nuovo()">Annulla modifica</button></div></form></div>
+    <div class="tab-wrap" style="margin-top:14px"><table><thead><tr><th>Lettore</th><th>Formula</th><th>Scadenza</th><th>Stato</th><th>Note</th><th></th></tr></thead><tbody id="tl"></tbody></table></div>
+  </div>`;
+  $('#fl').onsubmit = salva;
+  await stato(); await lettori();
+  timer = setInterval(stato, 15000);
+});
+
+async function stato() {
+  const { data, error } = await sb.rpc('gestione_stato');
+  if (error || !data) { $('#np').textContent = '?'; $('#uso').textContent = error ? error.message : ''; return; }
+  $('#np').textContent = data.postazioni;
+  const l = data.aperte || [];
+  $('#uso').innerHTML = l.length
+    ? `In uso ora: <b>${l.length}</b> su ${data.postazioni} · ` + l.map(x => `${esc(x.corso)} (${esc(x.aula)})`).join(', ')
+    : `Nessuna cattedra aperta in questo momento (0 su ${data.postazioni}).`;
+}
+
+async function postazioni(d) {
+  const n = Number($('#np').textContent);
+  if (!Number.isFinite(n)) return;
+  const nuovo = n + d;
+  if (nuovo < 1 || nuovo > 50) return;
+  const { data, error } = await sb.rpc('imposta_postazioni', { p_n: nuovo });
+  const e = error ? error.message : (data && !data.ok ? data.errore : '');
+  $('#msg').innerHTML = e ? `<span class="rosso">${esc(e)}</span>` : '<span class="muted">Salvato</span>';
+  setTimeout(() => { const m = $('#msg'); if (m) m.innerHTML = ''; }, 2500);
+  stato();
+}
+
+const dt = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('it-IT') : '—';
+function scad(d, st) {
+  if (!d || st === 'ritirato' || st === 'sostituito') return dt(d);
+  const g = Math.round((new Date(d + 'T12:00:00') - Date.now()) / 864e5);
+  if (g < 0) return `<span class="rosso">${dt(d)} · scaduta</span>`;
+  if (g <= 60) return `<span class="giallo">${dt(d)} · tra ${g} giorni</span>`;
+  return dt(d);
+}
+
+async function lettori() {
+  const { data, error } = await sb.from('lettori').select('*').order('scadenza', { nullsFirst: false });
+  if (error) { $('#tl').innerHTML = `<tr><td colspan="6"><div class="err">${esc(error.message)}</div></td></tr>`; return; }
+  LET = data;
+  const att = LET.filter(l => l.stato === 'attivo');
+  const inScad = att.filter(l => l.scadenza && (new Date(l.scadenza + 'T12:00:00') - Date.now()) / 864e5 <= 60).length;
+  $('#kl').innerHTML = `<div class="kpi"><div><b>${att.length}</b><span>Lettori attivi</span></div><div><b>${LET.filter(l => l.stato === 'guasto').length}</b><span>Guasti</span></div><div><b${inScad ? ' class="giallo"' : ''}>${inScad}</b><span>In scadenza entro 60 giorni</span></div></div>`;
+  $('#tl').innerHTML = LET.length ? LET.map(l => `<tr><td><b>${esc(l.nome)}</b><br><small class="muted">${esc([l.modello, l.seriale].filter(Boolean).join(' · '))}</small></td>
+    <td>${l.formula === 'noleggio' ? 'Noleggio' : 'Venduto'}</td><td>${scad(l.scadenza, l.stato)}</td><td>${esc(l.stato)}</td><td>${esc(l.note || '')}</td>
+    <td><div class="az"><button class="sec" onclick="modifica('${l.id}')">Modifica</button><button class="quieto" onclick="elimina('${l.id}')">Elimina</button></div></td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted">Nessun lettore registrato: aggiungi il primo qui sopra.</td></tr>';
+}
+
+function nuovo() { const f = $('#fl'); f.reset(); f.id.value = ''; $('#sv').textContent = 'Aggiungi lettore'; $('#an').hidden = true; }
+function modifica(id) {
+  const l = LET.find(x => x.id === id); if (!l) return;
+  const f = $('#fl');
+  for (const k of ['id', 'nome', 'modello', 'seriale', 'formula', 'acquistato_il', 'scadenza', 'stato', 'note']) f[k].value = l[k] ?? '';
+  $('#sv').textContent = 'Salva modifiche'; $('#an').hidden = false;
+  f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function salva(e) {
+  e.preventDefault();
+  const o = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v === '' ? null : v]));
+  const id = o.id; delete o.id;
+  const r = id ? await sb.from('lettori').update(o).eq('id', id) : await sb.from('lettori').insert(o);
+  if (r.error) { alert('Errore: ' + r.error.message); return; }
+  nuovo(); lettori();
+}
+async function elimina(id) {
+  const l = LET.find(x => x.id === id);
+  if (!l || !confirm(`Eliminare "${l.nome}"? Per tenere lo storico è meglio mettere lo stato "Ritirato".`)) return;
+  const r = await sb.from('lettori').delete().eq('id', id);
+  if (r.error) { alert('Errore: ' + r.error.message); return; }
+  lettori();
+}
+</script></body></html>

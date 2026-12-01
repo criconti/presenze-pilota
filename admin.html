@@ -27,6 +27,10 @@ avvia(app, async () => {
       <a class="btn quieto primo" href="aula.html">${EXT}<span>Lezioni in aula</span></a><button class="quieto" onclick="esci()">${OUT}<span>Esci</span></button></nav><div id="view"></div></div>`;
   V = $('#view');
   nav('aule');
+  // link riservato al titolare del servizio (compare solo se l'account e' abilitato)
+  sb.rpc('sono_proprietario').then(({ data }) => {
+    if (data === true) $('#menu').insertAdjacentHTML('afterbegin', `<a class="btn quieto" href="gestione.html">${EXT}<span>Gestione servizio</span></a>`);
+  }).catch(() => {});
 });
 
 const TABS = { aule: tAule, corsi: tCorsi, studenti: tStudenti, iscritti: tIscritti, lezioni: tLezioni, presenze: tPresenze, anomalie: tAnomalie, giust: tGiust, admin: tAccessi, impost: tImpost };
