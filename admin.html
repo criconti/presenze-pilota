@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=11">
+<link rel="stylesheet" href="moderno.css?v=12">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=4"></script>
@@ -21,19 +21,25 @@ avvia(app, async () => {
     app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questo account non e' abilitato come amministratore.</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
     return;
   }
-  app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['iscritti','Iscrizioni ai corsi'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Accessi'],['impost','Impostazioni']]
+  app.innerHTML = `<div class="shell"><button id="burger" class="sec" aria-expanded="false" aria-controls="menu" onclick="menu()"><span class="ham" aria-hidden="true"></span><span id="voce">Menu</span></button><nav id="menu">${[['cruscotto','Cruscotto'],['aule','Sedi e aule'],['corsi','Corsi'],['studenti','Studenti'],['iscritti','Iscrizioni ai corsi'],['lezioni','Lezioni'],['presenze','Presenze'],['anomalie','Anomalie'],['giust','Giustificazioni'],['admin','Accessi'],['impost','Impostazioni']]
       .filter(([k]) => (FUNZIONI.qr || !['anomalie', 'impost'].includes(k)) && (FUNZIONI.giustificazioni || k !== 'giust'))
       .map(([k, n]) => `<button data-t="${k}" onclick="nav('${k}')">${ICO[k]}<span>${n}</span></button>`).join('')}
       <a class="btn quieto primo" href="aula.html">${EXT}<span>Lezioni in aula</span></a><button class="quieto" onclick="esci()">${OUT}<span>Esci</span></button></nav><div id="view"></div></div>`;
   V = $('#view');
-  nav('aule');
-  // link riservato al titolare del servizio (compare solo se l'account e' abilitato)
+  nav('cruscotto');
+  // link riservato al titolare: in fondo alla pagina, con il lucchetto (compare solo se l'account e' abilitato)
   sb.rpc('sono_proprietario').then(({ data }) => {
-    if (data === true) $('#menu').insertAdjacentHTML('afterbegin', `<a class="btn quieto" href="gestione.html">${EXT}<span>Gestione servizio</span></a>`);
+    if (data !== true) return;
+    const metti = (n = 0) => {
+      const f = document.querySelector('footer.piede-az');
+      if (!f) { if (n < 20) setTimeout(() => metti(n + 1), 250); return; }
+      f.insertAdjacentHTML('beforeend', `<br><a href="gestione.html" title="Area riservata al titolare" style="display:inline-flex;gap:6px;align-items:center"><svg class="ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Gestione servizio</a>`);
+    };
+    metti();
   }).catch(() => {});
 });
 
-const TABS = { aule: tAule, corsi: tCorsi, studenti: tStudenti, iscritti: tIscritti, lezioni: tLezioni, presenze: tPresenze, anomalie: tAnomalie, giust: tGiust, admin: tAccessi, impost: tImpost };
+const TABS = { cruscotto: tCruscotto, aule: tAule, corsi: tCorsi, studenti: tStudenti, iscritti: tIscritti, lezioni: tLezioni, presenze: tPresenze, anomalie: tAnomalie, giust: tGiust, admin: tAccessi, impost: tImpost };
 function menu(apri) {
   const n = $('#menu'), o = typeof apri === 'boolean' ? apri : !n.classList.contains('aperto');
   n.classList.toggle('aperto', o); $('#burger').setAttribute('aria-expanded', o);
@@ -53,7 +59,7 @@ const ETANOM = { rete_non_ammessa: 'Rete non ammessa', dispositivo_condiviso: 'S
 const etAnom = a => (a || '').split(',').map(x => ETANOM[x] || x).join(' + ');
 const statoLez = l => { const n = Date.now(), i = new Date(l.inizio).getTime(), f = new Date(l.fine).getTime(); return n > f ? ['Terminata', 'no'] : n >= i ? ['In corso', 'ok'] : ['In programma', 'warn']; };
 const rilevabile = l => { const n = Date.now(); return n <= new Date(l.fine).getTime() && n >= new Date(l.inizio).getTime() - 2 * 36e5; };
-const ICO = {'aule': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>', 'corsi': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6"/></svg>', 'studenti': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .700 3 2.500 3 6"/></svg>', 'iscritti': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 3-3M8 16h8"/></svg>', 'lezioni': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', 'presenze': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>', 'anomalie': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></svg>', 'giust': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 14h8M8 18h5"/></svg>', 'admin': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', 'impost': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>'};
+const ICO = {'cruscotto': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>', 'aule': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>', 'corsi': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6"/></svg>', 'studenti': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .700 3 2.500 3 6"/></svg>', 'iscritti': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 3-3M8 16h8"/></svg>', 'lezioni': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', 'presenze': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>', 'anomalie': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></svg>', 'giust': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 14h8M8 18h5"/></svg>', 'admin': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', 'impost': '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>'};
 const EXT = '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 const OUT = '<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
 const I_SEDE = '<svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-4h4v4M9 11h.01M15 11h.01M12 8.500h.01"/></svg>', I_SEDE_P = '<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-4h4v4M9 11h.01M15 11h.01M12 8.500h.01"/></svg>', I_AULA = '<svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="11" rx="1.500"/><path d="M8 20h8M12 15v5M7 9h6"/></svg>';
@@ -79,6 +85,59 @@ async function loadBase() {
 }
 
 /* ---------- SEDI E AULE ---------- */
+async function tCruscotto() {
+  const DAY = 864e5, ora = Date.now(), da = new Date(ora - 14 * DAY); da.setHours(0, 0, 0, 0);
+  const [se, au, lz, pr, isc, st] = await Promise.all([
+    sb.from('sedi').select('id,nome').order('nome'),
+    sb.from('aule').select('id,nome,sedi(nome)').order('nome'),
+    sb.from('lezioni').select('id,inizio,fine,corso_id,corsi(nome),aule(nome,sedi(nome))').gte('inizio', da.toISOString()).lte('inizio', new Date(ora + 7 * DAY).toISOString()).order('inizio'),
+    all(() => sb.from('presenze').select('lezione_id,creato_il,uscita').gte('creato_il', da.toISOString()).order('creato_il')).then(data => ({ data })).catch(error => ({ error })),
+    all(() => sb.from('iscrizioni').select('corso_id,studente_id').order('corso_id')).then(data => ({ data })).catch(error => ({ error })),
+    sb.from('studenti').select('id', { count: 'exact', head: true })
+  ]);
+  const sedi = chk(se), aule = chk(au), lez = chk(lz), pres = chk(pr), iscr = chk(isc);
+  const nStud = st.count ?? 0;
+
+  const inCorso = lez.filter(l => new Date(l.inizio).getTime() <= ora && ora <= new Date(l.fine).getTime());
+  const aulaUso = new Set(inCorso.map(l => l.aule?.nome + '|' + l.aule?.sedi?.nome));
+  const perLez = {}; pres.forEach(p => { (perLez[p.lezione_id] = perLez[p.lezione_id] || []).push(p); });
+  const oggi = new Date().toLocaleDateString('sv-SE');
+  const presOggi = pres.filter(p => new Date(p.creato_il).toLocaleDateString('sv-SE') === oggi).length;
+  const lezOggi = lez.filter(l => new Date(l.inizio).toLocaleDateString('sv-SE') === oggi).length;
+  const iscrCorso = {}; iscr.forEach(r => { iscrCorso[r.corso_id] = (iscrCorso[r.corso_id] || 0) + 1; });
+
+  // presenze degli ultimi 14 giorni
+  const giorni = [...Array(14)].map((_, i) => { const d = new Date(ora - (13 - i) * DAY); return { k: d.toLocaleDateString('sv-SE'), l: d.getDate() + '/' + (d.getMonth() + 1), n: 0 }; });
+  pres.forEach(p => { const g = giorni.find(x => x.k === new Date(p.creato_il).toLocaleDateString('sv-SE')); if (g) g.n++; });
+  const mx = Math.max(1, ...giorni.map(g => g.n));
+
+  // ultime lezioni concluse: presenti su iscritti
+  const concluse = lez.filter(l => new Date(l.fine).getTime() < ora).slice(-6).reverse();
+  const prossime = lez.filter(l => new Date(l.inizio).getTime() > ora).slice(0, 6);
+
+  const nomi = x => x.length ? x.map(s => esc(s.nome)).join(', ') : 'nessuna ancora';
+  V.innerHTML = `<h1>Cruscotto</h1><p class="muted" style="margin-top:0">Il quadro di oggi, aggiornato a ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}.</p>
+  <div class="cr">
+    <div class="k sedi"><b>${sedi.length}</b><span>${sedi.length === 1 ? 'Sede' : 'Sedi'}</span><small>${nomi(sedi)}</small></div>
+    <div class="k aule"><b>${aule.length}</b><span>${aule.length === 1 ? 'Aula' : 'Aule'}</span><small>${aulaUso.size} in uso ora</small></div>
+    <div class="k live"><b>${inCorso.length}</b><span>Lezioni in corso adesso</span><small>${lezOggi} in programma oggi</small></div>
+    <div class="k pres"><b>${presOggi}</b><span>Presenze registrate oggi</span><small>${nStud} studenti in elenco</small></div>
+  </div>
+  <div class="pan"><h3>Aule</h3><div class="ca">${aule.length ? aule.map(a => { const on = aulaUso.has(a.nome + '|' + a.sedi?.nome); return `<span class="${on ? 'on' : ''}">${on ? '● ' : ''}${esc(a.nome)}${a.sedi ? ' · ' + esc(a.sedi.nome) : ''}</span>`; }).join('') : '<p class="vuoto">Nessuna aula ancora: creala dalla scheda Sedi e aule.</p>'}</div></div>
+  <div class="cr2">
+    <div class="pan"><h3>In corso adesso</h3>${inCorso.length ? inCorso.map(l => {
+      const r = perLez[l.id] || [], den = r.filter(x => x.uscita).length;
+      return `<div class="lz"><div><b>${esc(l.corsi?.nome)}</b><br><small class="muted">${esc(l.aule?.nome)} · ${fmt(l.inizio).slice(-5)}–${fmt(l.fine).slice(-5)} · ${r.length} presenti${den ? `, ${den} usciti` : ''}</small></div><a class="pic pri" href="cattedra.html?l=${l.id}">${EXT}Rilevazione presenze</a></div>`;
+    }).join('') : '<p class="vuoto">Nessuna lezione in corso in questo momento.</p>'}</div>
+    <div class="pan"><h3>Prossime lezioni</h3>${prossime.length ? prossime.map(l => `<div class="lz"><div><b>${esc(l.corsi?.nome)}</b><br><small class="muted">${esc(l.aule?.nome)}</small></div><span class="muted">${fmt(l.inizio)}</span></div>`).join('') : '<p class="vuoto">Nessuna lezione nei prossimi 7 giorni. Creala dalla scheda Lezioni.</p>'}</div>
+    <div class="pan"><h3>Presenze negli ultimi 14 giorni</h3>${pres.length ? `<div class="col">${giorni.map(g => `<div title="${g.l}: ${g.n}"><em>${g.n || ''}</em><i style="height:${Math.round(g.n / mx * 100)}%"></i><u>${g.l.split('/')[0]}</u></div>`).join('')}</div>` : '<p class="vuoto">Ancora nessuna presenza registrata in questo periodo.</p>'}</div>
+    <div class="pan"><h3>Ultime lezioni: presenti su iscritti</h3>${concluse.length ? concluse.map(l => {
+      const n = (perLez[l.id] || []).length, tot = iscrCorso[l.corso_id] || 0, pc = tot ? Math.min(100, Math.round(n / tot * 100)) : 0;
+      return `<div class="hb"><span class="nm" title="${esc(l.corsi?.nome)}">${esc(l.corsi?.nome)}<br><small class="muted">${fmt(l.inizio).slice(0, 8)}</small></span><span class="tr"><i style="width:${pc}%"></i></span><span>${n}/${tot}</span></div>`;
+    }).join('') : '<p class="vuoto">Nessuna lezione conclusa negli ultimi 14 giorni.</p>'}</div>
+  </div>`;
+}
+
 async function tAule() {
   await loadBase();
   V.innerHTML = `<section class="blocco b-sedi"><h2><span class="tit-ico">${I_SEDE}</span>Sedi <small>${D.sedi.length}</small></h2>
