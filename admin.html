@@ -18,6 +18,9 @@ let V;
 avvia(app, async () => {
   const { data } = await sb.from('admins').select('user_id');
   if (!data || !data.length) {
+    // un operatore che arriva qui per sbaglio va dritto alla pagina delle lezioni
+    const { data: ruolo } = await sb.rpc('mio_ruolo');
+    if (ruolo) { location.replace('aula.html'); return; }
     app.innerHTML = `<h1>Accesso non abilitato</h1><div class="err">Questo account non e' abilitato come amministratore.</div><p><a href="#" onclick="esci();return false">Esci</a></p>`;
     return;
   }
