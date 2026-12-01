@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=12">
+<link rel="stylesheet" href="moderno.css?v=13">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=4"></script>
@@ -123,14 +123,14 @@ async function tCruscotto() {
   <div class="cr">
     <div class="k sedi"><b>${sedi.length}</b><span>${sedi.length === 1 ? 'Sede' : 'Sedi'}</span><small>${nomi(sedi)}</small></div>
     <div class="k aule"><b>${aule.length}</b><span>${aule.length === 1 ? 'Aula' : 'Aule'}</span><small>${aulaUso.size} in uso ora</small></div>
-    <div class="k live"><b>${inCorso.length}</b><span>Lezioni in corso adesso</span><small>${lezOggi} in programma oggi</small></div>
+    <div class="k live"><b>${inCorso.length}</b><span>${inCorso.length ? '<i class="dot"></i>' : ''}Lezioni in corso adesso</span><small>${lezOggi} in programma oggi</small></div>
     <div class="k pres"><b>${presOggi}</b><span>Presenze registrate oggi</span><small>${nStud} studenti in elenco</small></div>
   </div>
   <div class="pan"><h3>Aule</h3><div class="ca">${aule.length ? aule.map(a => { const on = aulaUso.has(a.nome + '|' + a.sedi?.nome); return `<span class="${on ? 'on' : ''}">${on ? '● ' : ''}${esc(a.nome)}${a.sedi ? ' · ' + esc(a.sedi.nome) : ''}</span>`; }).join('') : '<p class="vuoto">Nessuna aula ancora: creala dalla scheda Sedi e aule.</p>'}</div></div>
   <div class="cr2">
     <div class="pan"><h3>In corso adesso</h3>${inCorso.length ? inCorso.map(l => {
       const r = perLez[l.id] || [], den = r.filter(x => x.uscita).length;
-      return `<div class="lz"><div><b>${esc(l.corsi?.nome)}</b><br><small class="muted">${esc(l.aule?.nome)} · ${fmt(l.inizio).slice(-5)}–${fmt(l.fine).slice(-5)} · ${r.length} presenti${den ? `, ${den} usciti` : ''}</small></div><a class="pic pri" href="cattedra.html?l=${l.id}">${EXT}Rilevazione presenze</a></div>`;
+      return `<div class="lz"><div><i class="dot"></i><b>${esc(l.corsi?.nome)}</b><br><small class="muted">${esc(l.aule?.nome)} · ${fmt(l.inizio).slice(-5)}–${fmt(l.fine).slice(-5)} · ${r.length} presenti${den ? `, ${den} usciti` : ''}</small></div><a class="pic pri" href="cattedra.html?l=${l.id}">${EXT}Rilevazione presenze</a></div>`;
     }).join('') : '<p class="vuoto">Nessuna lezione in corso in questo momento.</p>'}</div>
     <div class="pan"><h3>Prossime lezioni</h3>${prossime.length ? prossime.map(l => `<div class="lz"><div><b>${esc(l.corsi?.nome)}</b><br><small class="muted">${esc(l.aule?.nome)}</small></div><span class="muted">${fmt(l.inizio)}</span></div>`).join('') : '<p class="vuoto">Nessuna lezione nei prossimi 7 giorni. Creala dalla scheda Lezioni.</p>'}</div>
     <div class="pan"><h3>Presenze negli ultimi 14 giorni</h3>${pres.length ? `<div class="col">${giorni.map(g => `<div title="${g.l}: ${g.n}"><em>${g.n || ''}</em><i style="height:${Math.round(g.n / mx * 100)}%"></i><u>${g.l.split('/')[0]}</u></div>`).join('')}</div>` : '<p class="vuoto">Ancora nessuna presenza registrata in questo periodo.</p>'}</div>
