@@ -1,3 +1,33 @@
+/* Schermata di avvio con l'icona (una volta per sessione, breve) */
+(function () {
+  if (document.body && document.body.classList.contains('schermo')) return;
+  if (/schermo\.html/.test(location.pathname)) return;
+  var prima = true;
+  try { prima = !sessionStorage.getItem('p3_avvio'); sessionStorage.setItem('p3_avvio', '1'); } catch (e) {}
+  var st = document.createElement('style');
+  st.textContent = '#avvio{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#F4F8F6;transition:opacity .45s ease}'
+    + '#avvio.via{opacity:0;pointer-events:none}'
+    + '#avvio img{width:84px;height:84px;border-radius:20px;box-shadow:0 10px 30px rgba(14,90,69,.28);animation:avvioResp 1.5s ease-in-out infinite}'
+    + '#avvio b{font:700 1.15rem system-ui,sans-serif;color:#0E5A45;letter-spacing:.01em}'
+    + '#avvio i{display:block;width:120px;height:3px;border-radius:3px;background:#D5E8DF;overflow:hidden;position:relative}'
+    + '#avvio i::after{content:"";position:absolute;inset:0;width:40%;background:#1FA97A;border-radius:3px;animation:avvioBarra 1.1s ease-in-out infinite}'
+    + '@keyframes avvioResp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}'
+    + '@keyframes avvioBarra{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}'
+    + '@media (prefers-reduced-motion:reduce){#avvio img,#avvio i::after{animation:none}}';
+  document.head.appendChild(st);
+  var d = document.createElement('div');
+  d.id = 'avvio'; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = '<img src="favicon.svg" alt=""><b>Present3</b><i></i>';
+  document.documentElement.appendChild(d);
+  var t0 = Date.now(), minimo = prima ? 900 : 250, chiuso = false;
+  function chiudi() {
+    if (chiuso) return; chiuso = true;
+    var resta = Math.max(0, minimo - (Date.now() - t0));
+    setTimeout(function () { d.classList.add('via'); setTimeout(function () { d.remove(); }, 500); }, resta);
+  }
+  if (document.readyState === 'complete') chiudi(); else window.addEventListener('load', chiudi);
+  setTimeout(chiudi, 4000);
+})();
 // Funzioni condivise dalle tre pagine
 const sb = supabase.createClient(CONFIG.URL, CONFIG.KEY);
 const $ = (s, r = document) => r.querySelector(s);
