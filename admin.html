@@ -145,8 +145,8 @@ async function tAule() {
   await loadBase();
   V.innerHTML = `<section class="blocco b-sedi"><h2><span class="tit-ico">${I_SEDE}</span>Sedi <small>${D.sedi.length}</small></h2>
     <form id="fs" class="riga"><input name="nome" placeholder="Nome sede" required><input name="indirizzo" placeholder="Indirizzo"><button>Aggiungi sede</button></form>
-    <div class="tab-wrap"><table><tr><th>Sede</th><th>Indirizzo</th><th></th></tr>
-    ${D.sedi.map(s => `<tr><td>${esc(s.nome)}</td><td>${esc(s.indirizzo)}</td><td><button class="pic" onclick="modSede('${s.id}')">Modifica</button> <button class="pic pe" onclick="delSede('${s.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nessuna sede</td></tr>'}</table></div></section>
+    <div class="tab-wrap"><table><tr><th>Sede</th><th>Indirizzo</th><th title="Percentuale minima del tempo di lezione per risultare presenti">Soglia presenza</th><th></th></tr>
+    ${D.sedi.map(s => `<tr><td>${esc(s.nome)}</td><td>${esc(s.indirizzo)}</td><td>${s.soglia_presenza != null ? s.soglia_presenza + '%' : '<span class="muted">—</span>'}</td><td><button class="pic" onclick="modSede('${s.id}')">Modifica</button> <button class="pic pe" onclick="delSede('${s.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nessuna sede</td></tr>'}</table></div></section>
     <section class="blocco b-aule"><h2><span class="tit-ico">${I_AULA}</span>Aule <small>${D.aule.length}</small></h2>
     <form id="fa" class="riga"><select name="sede_id" required>${opt(D.sedi, s => s.nome)}</select><input name="nome" placeholder="Nome aula" required><input name="capienza" type="number" placeholder="Capienza"><button>Aggiungi aula</button></form>
     ${FUNZIONI.qr ? `<p class="muted">Per registrare la rete di un'aula: collegati al suo Wi-Fi da questo pannello e premi "Usa la rete attuale". Se il Wi-Fi ha piu' uscite internet, ripetilo piu' volte.</p>` : ''}
@@ -163,7 +163,13 @@ async function modSede(id) {
   const s = D.sedi.find(x => x.id === id);
   const nome = prompt('Nome della sede:', s.nome); if (nome === null || !nome.trim()) return;
   const ind = prompt('Indirizzo:', s.indirizzo || ''); if (ind === null) return;
-  chk(await sb.from('sedi').update({ nome: nome.trim(), indirizzo: ind.trim() || null }).eq('id', id)); tAule();
+  const upd = { nome: nome.trim(), indirizzo: ind.trim() || null };
+  if (s.soglia_presenza !== undefined) {
+    const sg = prompt('Soglia di presenza in % (sotto questa percentuale del tempo di lezione lo studente risulta assente):', s.soglia_presenza); if (sg === null) return;
+    const n = parseInt(sg, 10); if (!(n >= 1 && n <= 100)) return alert('Inserisci un numero da 1 a 100.');
+    upd.soglia_presenza = n;
+  }
+  chk(await sb.from('sedi').update(upd).eq('id', id)); tAule();
 }
 async function delSede(id) {
   const s = D.sedi.find(x => x.id === id), n = D.aule.filter(a => a.sede_id === id).length;
@@ -466,27 +472,46 @@ async function delOperatore(id, email) {
 }
 
 /* ---------- LEZIONI ---------- */
+let LEZ_MOD = null;
+const locDT = d => { const t = new Date(d); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 16); };
 async function tLezioni() {
   await loadBase();
-  V.innerHTML = `<h2>Nuova lezione o evento</h2>
+  const m = LEZ_MOD ? D.lezioni.find(x => x.id === LEZ_MOD) : null;
+  V.innerHTML = `<h2>${m ? 'Modifica lezione' : 'Nuova lezione o evento'}</h2>
     <form id="fl"><div class="riga"><select name="corso_id" required>${opt(D.corsi, c => c.nome)}</select><select name="aula_id" required>${opt(D.aule, a => (a.sedi?.nome || '') + ' · ' + a.nome)}</select>
     <select name="tipo"><option value="lezione">Lezione</option><option value="evento">Evento</option></select>
-    <label><input type="checkbox" name="obbligatoria" checked> Obbligatoria</label></div>
+    <label><input type="checkbox" name="obbligatoria" checked> Obbligatoria</label>
+    <label title="Aperta a tutti: nessun controllo sull'iscrizione, si raccolgono solo le presenze"><input type="checkbox" name="credito_libero"> Credito libero</label>
+    <label title="Minuti di intervallo da togliere alla durata per calcolare la presenza">Pausa (min) <input type="number" name="pausa_minuti" value="0" min="0" max="240" style="width:70px"></label></div>
     <div class="riga"><label>Inizio <input type="datetime-local" name="inizio" required></label><label>Fine <input type="datetime-local" name="fine" required></label>
-    <label>Ripeti ogni settimana per <input type="number" name="n" value="1" min="1" max="30" style="width:70px"> volte</label><button>Crea</button></div></form>
+    ${m ? '' : '<label>Ripeti ogni settimana per <input type="number" name="n" value="1" min="1" max="30" style="width:70px"> volte</label>'}<button>${m ? 'Salva modifiche' : 'Crea'}</button>${m ? '<button type="button" class="sec" onclick="LEZ_MOD=null;tLezioni()">Annulla</button>' : ''}</div></form>
     <div class="tab-wrap"><table><tr><th>Stato</th><th>Data</th><th>Fine</th><th>Corso</th><th>Aula</th><th>Tipo</th><th></th></tr>
-    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}</td><td>${linkRilev(l)} <button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
-  $('#fl').onsubmit = async e => {
+    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}${l.credito_libero ? ' · <b>credito libero</b>' : ''}${l.pausa_minuti ? ' · pausa ' + l.pausa_minuti + ' min' : ''}</td><td>${linkRilev(l)} <button class="pic" onclick="modLez('${l.id}')">Modifica</button> <button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
+  const F = $('#fl');
+  if (m) {
+    F.corso_id.value = m.corso_id; F.aula_id.value = m.aula_id; F.tipo.value = m.tipo;
+    F.obbligatoria.checked = !!m.obbligatoria; F.credito_libero.checked = !!m.credito_libero; F.pausa_minuti.value = m.pausa_minuti || 0;
+    F.inizio.value = locDT(m.inizio); F.fine.value = locDT(m.fine);
+  }
+  F.onsubmit = async e => {
     e.preventDefault();
-    const f = new FormData(e.target), n = Math.max(1, +f.get('n') || 1), rows = [];
+    const f = new FormData(e.target), campi = { corso_id: f.get('corso_id'), aula_id: f.get('aula_id'), tipo: f.get('tipo'), obbligatoria: f.get('obbligatoria') === 'on',
+      credito_libero: f.get('credito_libero') === 'on', pausa_minuti: Math.max(0, parseInt(f.get('pausa_minuti'), 10) || 0) };
+    if (new Date(f.get('fine')) <= new Date(f.get('inizio'))) return alert('La fine deve essere dopo l\'inizio.');
+    if (m) {
+      chk(await sb.from('lezioni').update({ ...campi, inizio: new Date(f.get('inizio')).toISOString(), fine: new Date(f.get('fine')).toISOString() }).eq('id', m.id));
+      LEZ_MOD = null; return tLezioni();
+    }
+    const n = Math.max(1, +f.get('n') || 1), rows = [];
     for (let k = 0; k < n; k++) {
       const i = new Date(f.get('inizio')), o = new Date(f.get('fine'));
       i.setDate(i.getDate() + 7 * k); o.setDate(o.getDate() + 7 * k);
-      rows.push({ corso_id: f.get('corso_id'), aula_id: f.get('aula_id'), tipo: f.get('tipo'), obbligatoria: f.get('obbligatoria') === 'on', inizio: i.toISOString(), fine: o.toISOString() });
+      rows.push({ ...campi, inizio: i.toISOString(), fine: o.toISOString() });
     }
     chk(await sb.from('lezioni').insert(rows)); tLezioni();
   };
 }
+function modLez(id) { LEZ_MOD = id; tLezioni().then(() => window.scrollTo({ top: 0, behavior: 'smooth' })); }
 async function delLez(id) { if (confirm('Eliminare la lezione e le sue presenze?')) { chk(await sb.from('lezioni').delete().eq('id', id)); tLezioni(); } }
 
 /* ---------- PRESENZE ---------- */
@@ -500,12 +525,13 @@ async function tPresenze() {
 }
 async function righeLezione(id) {
   const l = D.lezioni.find(x => x.id === id);
-  const [isc, pre, gi] = await Promise.all([
+  const [isc, pre, gi, es] = await Promise.all([
     all(() => sb.from('iscrizioni').select('studenti(id,matricola,cognome,nome)').eq('corso_id', l.corso_id).order('studente_id')),
     all(() => sb.from('presenze').select('*').eq('lezione_id', id).order('id')),
-    all(() => sb.from('giustificazioni').select('*').eq('lezione_id', id).order('id'))
+    all(() => sb.from('giustificazioni').select('*').eq('lezione_id', id).order('id')),
+    all(() => sb.from('presenze_esito').select('studente_id,esito,percentuale').eq('lezione_id', id).order('id')).catch(() => [])
   ]);
-  const pm = new Map(pre.map(p => [p.studente_id, p])), gm = new Map(gi.map(g => [g.studente_id, g]));
+  const pm = new Map(pre.map(p => [p.studente_id, p])), gm = new Map(gi.map(g => [g.studente_id, g])), em = new Map(es.map(x => [x.studente_id, x]));
   const iscritti = isc.map(i => i.studenti).filter(Boolean), insieme = new Set(iscritti.map(x => x.id));
   const fuori = pre.map(p => p.studente_id).filter(x => !insieme.has(x));
   let extra = [];
@@ -513,14 +539,18 @@ async function righeLezione(id) {
   const studs = [...iscritti, ...extra].sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
   const righe = studs.map(s => {
     const p = pm.get(s.id), g = gm.get(s.id);
-    let stato = p ? (p.anomalia ? 'Presente (da verificare)' : p.manuale ? 'Presente (inserita dal docente)' : 'Presente')
+    const ex = em.get(s.id);
+    let stato = p ? (p.anomalia ? 'Presente (da verificare)' : p.manuale ? 'Presente (inserita dal docente)'
+      : ex?.esito === 'sotto_soglia' ? 'Assente (sotto soglia ' + ex.percentuale + '%)'
+      : ex?.esito === 'uscita_mancante' ? 'Da verificare: uscita mancante'
+      : ex?.esito === 'in_corso' ? 'Presente (in corso)' : 'Presente')
       : g ? (g.stato === 'accettata' ? 'Assente giustificato' : g.stato === 'in_attesa' ? 'Assente (giust. in attesa)' : 'Assente')
       : 'Assente';
     if (!insieme.has(s.id)) stato += ' - non iscritto';
     return [s.matricola, s.cognome, s.nome, stato, p ? fmt(p.creato_il) : '', p?.uscita ? fmt(p.uscita) : '',
-      ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), ...(FUNZIONI.giustificazioni ? [g?.motivo || ''] : [])];
+      ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), ...(FUNZIONI.giustificazioni ? [g?.motivo || ''] : []), ex?.percentuale != null ? ex.percentuale + '%' : '', p?.motivazione || ''];
   });
-  return { l, righe, sid: studs.map(s => s.id), intest: ['Matricola', 'Cognome', 'Nome', 'Stato', 'Entrata', 'Uscita', ...(FUNZIONI.qr ? ['Rete aula', 'Anomalia'] : []), ...(FUNZIONI.giustificazioni ? ['Giustificazione'] : [])] };
+  return { l, righe, sid: studs.map(s => s.id), intest: ['Matricola', 'Cognome', 'Nome', 'Stato', 'Entrata', 'Uscita', ...(FUNZIONI.qr ? ['Rete aula', 'Anomalia'] : []), ...(FUNZIONI.giustificazioni ? ['Giustificazione'] : []), 'Tempo in aula', 'Motivazione presenza'] };
 }
 async function mostra() {
   $('#pt').innerHTML = 'Caricamento…';
@@ -529,15 +559,18 @@ async function mostra() {
   const pres = ULT.righe.filter(r => r[3].startsWith('Presente')).length;
   const da = ULT.righe.filter(r => r[3].includes('verificare')).length;
   const gi = ULT.righe.filter(r => r[3].includes('giustificato')).length;
-  $('#pt').innerHTML = `<div class="kpi"><div><b>${pres}</b><span>presenti su ${ULT.righe.length} iscritti</span></div><div><b>${da}</b><span>da verificare</span></div><div><b>${gi}</b><span>assenze giustificate</span></div><div><b>${ULT.righe.length - pres - gi}</b><span>assenti</span></div></div>` +
+  const um = ULT.righe.filter(r => r[3].startsWith('Da verificare')).length;
+  $('#pt').innerHTML = `<div class="kpi"><div><b>${pres}</b><span>presenti su ${ULT.righe.length} iscritti</span></div><div><b>${da}</b><span>da verificare</span></div><div><b>${gi}</b><span>assenze giustificate</span></div><div><b>${ULT.righe.length - pres - gi - um}</b><span>assenti</span></div></div>` +
     `<div class="tab-wrap"><table><tr>${ULT.intest.map(h => `<th>${h}</th>`).join('')}<th></th></tr>` +
     ULT.righe.map((r, k) => `<tr>${r.map((c, i) => `<td>${i === 3 ? chip(c) : esc(c)}</td>`).join('')}<td>${azione(r, k)}</td></tr>`).join('') + '</table></div>';
 }
 const azione = (r, k) => (r[3].startsWith('Presente') && !r[3].includes('verificare')) ? '' :
   `<button class="pic" onclick="segna('${ULT.l.id}','${ULT.sid[k]}')">${r[3].includes('verificare') ? 'Conferma presenza' : 'Segna presente'}</button>`;
 async function segna(lez, stud) {
-  if (!confirm('Segnare presente questo studente? Resta annotato come "inserita dal docente".')) return;
-  chk(await sb.from('presenze').upsert({ lezione_id: lez, studente_id: stud, manuale: true, anomalia: null, rete_ok: false }, { onConflict: 'lezione_id,studente_id' }));
+  const mot = prompt('Motivazione (obbligatoria): perché lo studente viene segnato presente anche senza timbratura valida?\nResta annotata accanto alla presenza.');
+  if (mot === null) return;
+  if (!mot.trim()) return alert('Scrivi una motivazione: senza non si può segnare la presenza.');
+  chk(await sb.from('presenze').upsert({ lezione_id: lez, studente_id: stud, manuale: true, anomalia: null, rete_ok: false, motivazione: mot.trim() }, { onConflict: 'lezione_id,studente_id' }));
   mostra();
 }
 async function xLezione() {
@@ -551,11 +584,13 @@ async function xCorso() {
   const l0 = D.lezioni.find(x => x.id === $('#pl').value);
   const lez = D.lezioni.filter(x => x.corso_id === l0.corso_id).sort((a, b) => new Date(a.inizio) - new Date(b.inizio));
   const ids = lez.map(x => x.id);
-  const [isc, pre, gi] = await Promise.all([
+  const [isc, pre, gi, es] = await Promise.all([
     all(() => sb.from('iscrizioni').select('studenti(id,matricola,cognome,nome)').eq('corso_id', l0.corso_id).order('studente_id')),
     all(() => sb.from('presenze').select('lezione_id,studente_id,anomalia,manuale').in('lezione_id', ids).order('id')),
-    all(() => sb.from('giustificazioni').select('lezione_id,studente_id,stato').in('lezione_id', ids).eq('stato', 'accettata').order('id'))
+    all(() => sb.from('giustificazioni').select('lezione_id,studente_id,stato').in('lezione_id', ids).eq('stato', 'accettata').order('id')),
+    all(() => sb.from('presenze_esito').select('lezione_id,studente_id,esito').in('lezione_id', ids).order('id')).catch(() => [])
   ]);
+  const E = new Map(es.map(x => [x.lezione_id + x.studente_id, x.esito]));
   const P = new Map(pre.map(p => [p.lezione_id + p.studente_id, p])), G = new Set(gi.map(g => g.lezione_id + g.studente_id));
   const iscritti = isc.map(i => i.studenti).filter(Boolean), insieme = new Set(iscritti.map(x => x.id));
   const fuori = [...new Set(pre.map(p => p.studente_id).filter(x => !insieme.has(x)))];
@@ -567,7 +602,12 @@ async function xCorso() {
     let p = 0, g = 0;
     const celle = lez.map(l => {
       const k = l.id + s.id, x = P.get(k);
-      if (x) { p++; return x.manuale ? 'M' : x.anomalia ? 'P*' : 'P'; }
+      if (x) {
+        const e = E.get(k);
+        if (!x.manuale && !x.anomalia && e === 'sotto_soglia') return 'S';
+        if (!x.manuale && !x.anomalia && e === 'uscita_mancante') return '?';
+        p++; return x.manuale ? 'M' : x.anomalia ? 'P*' : 'P';
+      }
       if (G.has(k)) { g++; return 'G'; }
       return 'A';
     });
@@ -575,7 +615,7 @@ async function xCorso() {
   });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), 'Riepilogo');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['P = presente', 'P* = presente da verificare', 'M = inserita dal docente', 'G = assenza giustificata', 'A = assente']]), 'Legenda');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['P = presente', 'P* = presente da verificare', 'M = inserita dal docente', 'G = assenza giustificata', 'A = assente', 'S = sotto la soglia di presenza (assente)', '? = uscita mancante, da verificare']]), 'Legenda');
   XLSX.writeFile(wb, `riepilogo_${(l0.corsi?.nome || 'corso').replace(/\W+/g, '_')}.xlsx`);
 }
 
