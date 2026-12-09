@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0E5A45">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Present3 · Le mie presenze</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="stile.css?v=8">
+<link rel="stylesheet" href="moderno.css?v=13">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=7"></script><script src="common.js?v=5"></script>
+<style>
+.anni{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+.anni .a{background:var(--foglio);border:1px solid var(--linea);border-radius:10px;padding:14px}
+.anni .a b{display:block;font:600 2rem/1 var(--serif)}
+.anni .a small{color:var(--tenue)}
+.barra{height:8px;border-radius:99px;background:#E6EAE7;margin:8px 0 6px;overflow:hidden}
+.barra i{display:block;height:100%;background:#1B9E6F}
+.barra i.basso{background:#C47A12}
+</style>
+</head><body><header id="brand"></header>
+<main id="app"><p>Caricamento…</p></main>
+<script>
+const app = $('#app');
+const ESITO = { presente: ['ok', 'Presente'], in_corso: ['neu', 'In corso'], sotto_soglia: ['no', 'Assente (presenza insufficiente)'], uscita_mancante: ['warn', 'Da verificare'],
+  giustificata: ['neu', 'Assenza giustificata'], assente: ['no', 'Assente'] };
+(async () => {
+  const t = new URLSearchParams(location.search).get('t') || '';
+  const { data: r, error } = await sb.rpc('situazione_studente', { p_token: t });
+  if (error || !r || !r.ok) { app.innerHTML = '<h1>Link non valido</h1><div class="warn">Questo link non e\' valido o e\' stato sostituito. Chiedi il link aggiornato alla segreteria.</div>'; return; }
+  const L = r.lezioni, anni = [...new Set(L.filter(x => x.obbligatoria).map(x => x.anno ?? 0))].sort();
+  const fatte = x => x.esito === 'presente';
+  const card = a => {
+    const ob = L.filter(x => x.obbligatoria && (x.anno ?? 0) === a), ok = ob.filter(fatte).length, gi = ob.filter(x => x.esito === 'giustificata').length;
+    const den = ob.length - gi, pc = den > 0 ? Math.round(ok / den * 100) : 100;
+    return `<div class="a"><small>${a ? a + '° anno' : 'Lezioni per tutti gli anni'}</small><b>${pc}%</b>
+      <div class="barra"><i class="${pc < 70 ? 'basso' : ''}" style="width:${pc}%"></i></div><small>${ok} presenze su ${den} lezioni obbligatorie${gi ? ' (' + gi + ' giustificate escluse)' : ''}</small></div>`;
+  };
+  const rows = [...L].sort((a, b) => new Date(b.inizio) - new Date(a.inizio)).map(x => {
+    const [c, tx] = ESITO[x.esito] || ['neu', x.esito];
+    const nota = x.credito_libero ? 'Credito libero' : !x.obbligatoria ? 'Facoltativa (anno ' + x.anno + ')' : x.anno ? x.anno + '° anno' : 'Tutti gli anni';
+    return `<tr><td>${fmt(x.inizio).slice(0, 8)}</td><td>${esc(x.corso)}</td><td>${nota}</td><td><span class="chip ${c}">${tx}</span></td><td>${x.percentuale != null ? x.percentuale + '%' : ''}</td></tr>`;
+  }).join('');
+  app.innerHTML = `<h1>${esc(r.nome)} ${esc(r.cognome)}</h1><p class="muted" style="margin-top:0">Matricola ${esc(r.matricola)} · ${r.anno}° anno · aggiornato a ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</p>
+    ${anni.length ? `<div class="anni">${anni.map(card).join('')}</div>` : '<div class="warn">Non ci sono ancora lezioni concluse.</div>'}
+    ${L.length ? `<h2>Lezioni</h2><div class="tab-wrap"><table><tr><th>Data</th><th>Corso</th><th>Tipo</th><th>Esito</th><th>Tempo in aula</th></tr>${rows}</table></div>` : ''}
+    <p class="muted">Questo link e' personale: non condividerlo. Se pensi che altri lo abbiano, chiedi alla segreteria di sostituirlo.</p>`;
+})();
+</script></body></html>
