@@ -272,21 +272,30 @@ function elencoStud() {
   const f = S.filter(x => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || String(x.anno_corso) === fa));
   $('#elenco').innerHTML = `<div class="tab-wrap"><table><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Anno</th><th></th></tr>
     ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td><td>${x.anno_corso != null ? x.anno_corso + '°' : ''}</td>
-    <td><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Link</button> <button class="pic" onclick="modStud('${x.id}')">Modifica</button> <button class="pic pe" onclick="delStud('${x.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
+    <td><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Copia link</button> <button class="pic pe" onclick="nuovoLink('${x.id}')" title="Sostituisce il link: quello vecchio smette di funzionare">Nuovo link</button> <button class="pic" onclick="modStud('${x.id}')">Modifica</button> <button class="pic pe" onclick="delStud('${x.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
     <p class="muted">${f.length > 100 ? 'Mostrati i primi 100 di ' + f.length + ': affina la ricerca.' : f.length + ' studenti'}</p>`;
 }
 const urlStud = t => new URL('studente.html?t=' + t, location.href).href;
+function avviso(t) {
+  const d = document.createElement('div'); d.setAttribute('role', 'status');
+  d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0E5A45;color:#fff;padding:12px 20px;border-radius:10px;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw';
+  d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+}
+async function copia(u, ok) {
+  try { await navigator.clipboard.writeText(u); avviso(ok); } catch (e) { prompt('Copia il link:', u); }
+}
 async function linkStud(id) {
   const x = S.find(y => y.id === id);
   const r = await sb.from('studenti').select('token').eq('id', id).single();
   if (r.error) return alert(r.error.message + '\nHai eseguito aggiornamento_16.sql in Supabase?');
-  const u = urlStud(r.data.token);
-  try { await navigator.clipboard.writeText(u); if (confirm('Link di ' + x.cognome + ' ' + x.nome + ' copiato.\n\n' + u + '\n\nPremi OK solo se vuoi SOSTITUIRLO con uno nuovo (il vecchio smette di funzionare). Annulla per lasciarlo com\'e\'.')) nuovoLink(id, true); } catch (e) { prompt('Copia il link:', u); }
+  copia(urlStud(r.data.token), 'Link di ' + x.cognome + ' ' + x.nome + ' copiato');
 }
 async function nuovoLink(id) {
+  const x = S.find(y => y.id === id);
+  if (!confirm('SOSTITUIRE il link di ' + x.cognome + ' ' + x.nome + '?\n\nIl link attuale smette subito di funzionare. Premi OK solo se è finito in mani sbagliate.')) return;
   const r = await sb.rpc('rigenera_token_studente', { p_id: id });
   if (r.error) return alert(r.error.message);
-  try { await navigator.clipboard.writeText(urlStud(r.data)); alert('Nuovo link copiato.'); } catch (e) { prompt('Copia il link:', urlStud(r.data)); }
+  copia(urlStud(r.data), 'Nuovo link copiato (il vecchio non funziona più)');
 }
 async function xLink() {
   const q = ($('#cerca')?.value || '').toLowerCase().trim(), fa = $('#fa')?.value || '';

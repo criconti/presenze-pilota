@@ -28,7 +28,8 @@ const ESITO = { presente: ['ok', 'Presente'], in_corso: ['neu', 'In corso'], sot
 (async () => {
   const t = new URLSearchParams(location.search).get('t') || '';
   const { data: r, error } = await sb.rpc('situazione_studente', { p_token: t });
-  if (error || !r || !r.ok) { app.innerHTML = '<h1>Link non valido</h1><div class="warn">Questo link non e\' valido o e\' stato sostituito. Chiedi il link aggiornato alla segreteria.</div>'; return; }
+  if (error) { app.innerHTML = '<h1>Servizio non disponibile</h1><div class="warn">Non riesco a leggere i dati in questo momento. Riprova tra poco.<br><small>' + esc(error.message) + '</small></div>'; return; }
+  if (!r || !r.ok) { app.innerHTML = '<h1>Link non valido</h1><div class="warn">Questo link non e\' valido o e\' stato sostituito. Chiedi il link aggiornato alla segreteria.</div>'; return; }
   const L = r.lezioni, anni = [...new Set(L.filter(x => x.obbligatoria).map(x => x.anno ?? 0))].sort();
   const fatte = x => x.esito === 'presente';
   const card = a => {
