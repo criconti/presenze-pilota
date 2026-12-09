@@ -122,7 +122,7 @@ async function passa(codice) {
   if (r.bloccata) { suono(false); bloccata(r.errore); return; }
   if (r.sconosciuto) { suono(false); return abbina(r.codice); }
   const s = r.studente;
-  if (!r.ok && r.non_iscritto) { suono(false); mostra('warn', `<div><div class="az">Non iscritto a questo corso</div><div class="nome">${esc(s.cognome)} ${esc(s.nome)}</div><div class="sub">Matricola ${esc(s.matricola)} · se e' giusto, segnalo dal pannello admin ("segna presente")</div></div>`, 8000); return; }
+  if (!r.ok && r.non_iscritto) { suono(false); mostra('warn', `<div><div class="az">${r.fuori_anno ? 'Anno non ammesso' : 'Non iscritto a questo corso'}</div><div class="nome">${esc(s.cognome)} ${esc(s.nome)}</div><div class="sub">Matricola ${esc(s.matricola)} · ${r.fuori_anno ? 'studente di ' + r.anno_studente + '° anno, lezione di ' + r.anno_lezione + '° anno · ' : ''}se e' giusto, segnalo dal pannello admin ("segna presente")</div></div>`, 8000); return; }
   if (!r.ok) { suono(false); mostra('err', `<div><div class="az">Errore</div><div class="sub">${esc(r.errore || '')}</div></div>`, 6000); return; }
   suono(true);
   ultimo = s.id;

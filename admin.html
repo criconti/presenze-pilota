@@ -134,7 +134,7 @@ async function tCruscotto() {
     }).join('') : '<p class="vuoto">Nessuna lezione in corso in questo momento.</p>'}</div>
     <div class="pan"><h3>Prossime lezioni</h3>${prossime.length ? prossime.map(l => `<div class="lz"><div><b>${esc(l.corsi?.nome)}</b><br><small class="muted">${esc(l.aule?.nome)}</small></div><span class="muted">${fmt(l.inizio)}</span></div>`).join('') : '<p class="vuoto">Nessuna lezione nei prossimi 7 giorni. Creala dalla scheda Lezioni.</p>'}</div>
     <div class="pan"><h3>Presenze negli ultimi 14 giorni</h3>${pres.length ? `<div class="col">${giorni.map(g => `<div title="${g.l}: ${g.n}"><em>${g.n || ''}</em><i style="height:${Math.round(g.n / mx * 100)}%"></i><u>${g.l.split('/')[0]}</u></div>`).join('')}</div>` : '<p class="vuoto">Ancora nessuna presenza registrata in questo periodo.</p>'}</div>
-    <div class="pan"><h3>Ultime lezioni: presenti su iscritti</h3>${concluse.length ? concluse.map(l => {
+    <div class="pan"><h3>Ultime lezioni: presenti su attesi</h3>${concluse.length ? concluse.map(l => {
       const n = (perLez[l.id] || []).length, tot = iscrCorso[l.corso_id] || 0, pc = tot ? Math.min(100, Math.round(n / tot * 100)) : 0;
       return `<div class="hb"><span class="nm" title="${esc(l.corsi?.nome)}">${esc(l.corsi?.nome)}<br><small class="muted">${fmt(l.inizio).slice(0, 8)}</small></span><span class="tr"><i style="width:${pc}%"></i></span><span>${n}/${tot}</span></div>`;
     }).join('') : '<p class="vuoto">Nessuna lezione conclusa negli ultimi 14 giorni.</p>'}</div>
@@ -223,22 +223,34 @@ async function delCorso(id) {
   chk(await sb.from('corsi').delete().eq('id', id)); tCorsi();
 }
 
+/* ---------- ANNO DI FACOLTA' ---------- */
+const OPT_ANNI = [1,2,3,4,5,6].map(n => `<option value="${n}">${n}° anno</option>`).join('');
+const SEL_COLS = 'id,matricola,cognome,nome,anno_corso';
+// Studenti attesi a una lezione: credito libero = nessuno; con anno = quelli di quell'anno; senza anno = iscritti al corso
+async function attesi(l) {
+  if (l.credito_libero) return [];
+  if (l.anno != null) return all(() => sb.from('studenti').select(SEL_COLS).eq('anno_corso', l.anno).order('id'));
+  const isc = await all(() => sb.from('iscrizioni').select('studenti(' + SEL_COLS + ')').eq('corso_id', l.corso_id).order('studente_id'));
+  return isc.map(i => i.studenti).filter(Boolean);
+}
+
 /* ---------- STUDENTI ---------- */
 async function tStudenti() {
   await loadBase();
   V.innerHTML = `<h2>Aggiungi uno studente</h2>
     <form id="ns" class="riga"><input name="matricola" placeholder="Matricola" required style="width:130px"><input name="cognome" placeholder="Cognome" required><input name="nome" placeholder="Nome" required>
-      <select name="corso" title="Iscrivilo subito a un corso"><option value="">Non iscrivere a nessun corso</option>${opt(D.corsi, c => 'Iscrivi a: ' + c.nome)}</select><button>Aggiungi</button></form><div id="nsr"></div>
+      <select name="anno" title="Anno di facolta'">${OPT_ANNI}</select>
+      <select name="corso" title="Iscrivilo subito a un corso"><option value="">Solo anagrafica (nessun corso)</option>${opt(D.corsi, c => 'Iscrivi a: ' + c.nome)}</select><button>Aggiungi</button></form><div id="nsr"></div>
     <h2>Importa studenti</h2>
-    <p>Una riga per studente, dall'elenco ufficiale: <code>matricola ; cognome ; nome</code>. Da Excel: copia le 3 colonne e incollale qui sotto, oppure carica un file .csv. Gli studenti vengono iscritti al corso scelto. La matricola identifica la persona: se una riga contraddice uno studente gia' presente, non viene importata e te lo segnalo.</p>
-    <div class="riga"><select id="ic">${opt(D.corsi, c => c.nome)}</select><input type="file" id="f" accept=".csv,.txt"></div>
-    <textarea id="t" rows="8" placeholder="123456;Rossi;Mario"></textarea>
-    <p><button onclick="importa()">Importa e iscrivi</button></p><div id="ris"></div>
+    <p>Una riga per studente, dall'elenco ufficiale: <code>matricola ; cognome ; nome</code> e, se vuoi, <code>; anno</code> come quarta colonna. Da Excel: copia le colonne e incollale qui sotto, oppure carica un file .csv. Se la riga non ha l'anno, vale quello scelto qui sotto. La matricola identifica la persona: se una riga contraddice uno studente gia' presente, non viene importata e te lo segnalo.</p>
+    <div class="riga"><label>Anno di facolta' <select id="ia">${OPT_ANNI}</select></label><select id="ic"><option value="">Solo anagrafica (nessun corso)</option>${opt(D.corsi, c => 'Iscrivi anche a: ' + c.nome)}</select><input type="file" id="f" accept=".csv,.txt"></div>
+    <textarea id="t" rows="8" placeholder="123456;Rossi;Mario;1"></textarea>
+    <p><button onclick="importa()">Importa</button></p><div id="ris"></div>
     <h2>Elenco studenti</h2>
-    <div class="riga"><input id="cerca" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoStud()"></div><div id="elenco">Caricamento…</div>`;
+    <div class="riga"><input id="cerca" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoStud()"><select id="fa" onchange="elencoStud()"><option value="">Tutti gli anni</option>${OPT_ANNI}</select></div><div id="elenco">Caricamento…</div>`;
   $('#f').onchange = async e => { $('#t').value = await e.target.files[0].text(); };
   $('#ns').onsubmit = aggiungiStudente;
-  S = await all(() => sb.from('studenti').select('id,matricola,cognome,nome').order('cognome').order('id'));
+  S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id'));
   elencoStud();
 }
 async function aggiungiStudente(e) {
@@ -249,7 +261,7 @@ async function aggiungiStudente(e) {
     return alert(`La matricola ${v.matricola} e' gia' di ${st.cognome} ${st.nome}: non la sovrascrivo. Controlla i dati.`);
   }
   if (!st) {
-    const r = await sb.from('studenti').insert({ matricola: v.matricola, cognome: v.cognome, nome: v.nome }).select('id,matricola,cognome,nome').single();
+    const r = await sb.from('studenti').insert({ matricola: v.matricola, cognome: v.cognome, nome: v.nome, anno_corso: +v.anno || 1 }).select(SEL_COLS).single();
     if (r.error) return alert('Errore: ' + r.error.message + (/null value|email/i.test(r.error.message) ? '\nHai eseguito lo script aggiornamento_08.sql in Supabase?' : ''));
     st = r.data; S.push(st); S.sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
   }
@@ -264,10 +276,11 @@ async function aggiungiStudente(e) {
 let S = [];
 function elencoStud() {
   const q = ($('#cerca')?.value || '').toLowerCase().trim();
-  const f = q ? S.filter(x => [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) : S;
-  $('#elenco').innerHTML = `<div class="tab-wrap"><table><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th></th></tr>
-    ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td>
-    <td><button class="pic" onclick="modStud('${x.id}')">Modifica</button> <button class="pic pe" onclick="delStud('${x.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nessuno studente</td></tr>'}</table></div>
+  const fa = $('#fa')?.value || '';
+  const f = S.filter(x => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || String(x.anno_corso) === fa));
+  $('#elenco').innerHTML = `<div class="tab-wrap"><table><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Anno</th><th></th></tr>
+    ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td><td>${x.anno_corso != null ? x.anno_corso + '°' : ''}</td>
+    <td><button class="pic" onclick="modStud('${x.id}')">Modifica</button> <button class="pic pe" onclick="delStud('${x.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
     <p class="muted">${f.length > 100 ? 'Mostrati i primi 100 di ' + f.length + ': affina la ricerca.' : f.length + ' studenti'}</p>`;
 }
 async function modStud(id) {
@@ -276,7 +289,9 @@ async function modStud(id) {
     const r = prompt(t + ':', x[k] || ''); if (r === null) return; v.push(r.trim());
   }
   if (v.some(a => !a)) return alert('Compila tutti i campi.');
-  const r = await sb.from('studenti').update({ matricola: v[0], cognome: v[1], nome: v[2] }).eq('id', id);
+  const an = prompt('Anno di facolta\' (1-6):', x.anno_corso ?? 1); if (an === null) return;
+  const nn = parseInt(an, 10); if (!(nn >= 1 && nn <= 6)) return alert('Inserisci un numero da 1 a 6.');
+  const r = await sb.from('studenti').update({ matricola: v[0], cognome: v[1], nome: v[2], anno_corso: nn }).eq('id', id);
   if (r.error) return alert(r.error.code === '23505' ? 'Esiste gia\' un altro studente con la stessa matricola.' : r.error.message);
   tStudenti();
 }
@@ -289,19 +304,18 @@ async function delStud(id) {
 }
 const norm = t => (t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 async function importa() {
-  const corso = $('#ic').value;
-  if (!corso) return alert('Crea prima un corso');
+  const corso = $('#ic').value, annoDef = +$('#ia').value || 1;
   const righe = $('#t').value.split(/\r?\n/).map(l => l.split(/[;\t,]/).map(x => x.trim())).filter(r => r.length >= 3 && r[0]);
   if (righe.length && /matricola/i.test(righe[0][0])) righe.shift();
   if (!righe.length) return alert('Nessuna riga valida');
   $('#ris').innerHTML = 'Importazione in corso…';
   const conflitti = [], rows = [], viste = new Set();
   try {
-    const cand = righe.map(r => ({ matricola: r[0], cognome: r[1], nome: r[2] }));
+    const cand = righe.map(r => { const a = parseInt(r[3], 10); return { matricola: r[0], cognome: r[1], nome: r[2], anno_corso: a >= 1 && a <= 6 ? a : annoDef }; });
     const exM = new Map();
     for (let i = 0; i < cand.length; i += 100) {
       const ch = cand.slice(i, i + 100);
-      const a = await sb.from('studenti').select('id,matricola,cognome,nome').in('matricola', ch.map(x => x.matricola));
+      const a = await sb.from('studenti').select(SEL_COLS).in('matricola', ch.map(x => x.matricola));
       if (a.error) throw a.error;
       a.data.forEach(x => exM.set(x.matricola, x));
     }
@@ -317,13 +331,14 @@ async function importa() {
       if (r.error) throw r.error;
       ids.push(...r.data.map(x => x.id));
     }
-    for (let i = 0; i < ids.length; i += 500) {
+    for (let i = 0; corso && i < ids.length; i += 500) {
       const r = await sb.from('iscrizioni').upsert(ids.slice(i, i + 500).map(id => ({ corso_id: corso, studente_id: id })), { onConflict: 'corso_id,studente_id' });
       if (r.error) throw r.error;
     }
-    $('#ris').innerHTML = (ids.length ? `<div class="ok">Importati e iscritti <b>${ids.length}</b> studenti.</div>` : '')
+    const cambiati = rows.filter(r => { const m = exM.get(r.matricola); return m && m.anno_corso !== r.anno_corso; }).length;
+    $('#ris').innerHTML = (ids.length ? `<div class="ok">Importati <b>${ids.length}</b> studenti${corso ? ' e iscritti al corso' : ''}${cambiati ? ` (anno aggiornato per ${cambiati})` : ''}.</div>` : '')
       + (conflitti.length ? `<div class="warnbox"><b>${conflitti.length} righe NON importate</b> (dati in contrasto con quelli gia' presenti):<br>${conflitti.slice(0, 50).map(esc).join('<br>')}<br><small>Controlla l'elenco ufficiale; se il dato nel sistema e' sbagliato correggilo con Modifica nell'elenco qui sotto, poi reimporta.</small></div>` : '');
-    S = await all(() => sb.from('studenti').select('id,matricola,cognome,nome').order('cognome').order('id')); elencoStud();
+    S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id')); elencoStud();
   } catch (e) {
     $('#ris').innerHTML = `<div class="err">${esc(e.message)}</div>`;
   }
@@ -334,7 +349,7 @@ let ISC = new Set(), PRE = null;
 function vaiIscritti(id) { PRE = id; nav('iscritti'); }
 async function tIscritti() {
   await loadBase();
-  S = await all(() => sb.from('studenti').select('id,matricola,cognome,nome').order('cognome').order('id'));
+  S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id'));
   V.innerHTML = `<h2>Iscrizioni ai corsi</h2>
     <p class="muted">Scegli il corso e spunta gli studenti che lo frequentano: ogni spunta e' salvata subito. Per i corsi con gli stessi studenti di un altro, usa "Copia".</p>
     <div class="riga"><select id="isc-c" onchange="caricaIscritti()">${opt(D.corsi, c => c.nome)}</select><span id="isc-n" class="chip ok"></span></div>
@@ -481,22 +496,23 @@ async function tLezioni() {
     <form id="fl"><div class="riga"><select name="corso_id" required>${opt(D.corsi, c => c.nome)}</select><select name="aula_id" required>${opt(D.aule, a => (a.sedi?.nome || '') + ' · ' + a.nome)}</select>
     <select name="tipo"><option value="lezione">Lezione</option><option value="evento">Evento</option></select>
     <label><input type="checkbox" name="obbligatoria" checked> Obbligatoria</label>
-    <label title="Aperta a tutti: nessun controllo sull'iscrizione, si raccolgono solo le presenze"><input type="checkbox" name="credito_libero"> Credito libero</label>
+    <label title="Chi ha lo stesso anno o un anno superiore puo' timbrare; chi e' di un anno inferiore no. Senza anno vale l'iscrizione al corso.">Anno <select name="anno"><option value="">Senza anno (iscritti al corso)</option>${OPT_ANNI}</select></label>
+    <label title="Aperta a tutti: nessun controllo, si raccolgono solo le presenze"><input type="checkbox" name="credito_libero"> Credito libero</label>
     <label title="Minuti di intervallo da togliere alla durata per calcolare la presenza">Pausa (min) <input type="number" name="pausa_minuti" value="0" min="0" max="240" style="width:70px"></label></div>
     <div class="riga"><label>Inizio <input type="datetime-local" name="inizio" required></label><label>Fine <input type="datetime-local" name="fine" required></label>
     ${m ? '' : '<label>Ripeti ogni settimana per <input type="number" name="n" value="1" min="1" max="30" style="width:70px"> volte</label>'}<button>${m ? 'Salva modifiche' : 'Crea'}</button>${m ? '<button type="button" class="sec" onclick="LEZ_MOD=null;tLezioni()">Annulla</button>' : ''}</div></form>
     <div class="tab-wrap"><table><tr><th>Stato</th><th>Data</th><th>Fine</th><th>Corso</th><th>Aula</th><th>Tipo</th><th></th></tr>
-    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}${l.credito_libero ? ' · <b>credito libero</b>' : ''}${l.pausa_minuti ? ' · pausa ' + l.pausa_minuti + ' min' : ''}</td><td>${linkRilev(l)} <button class="pic" onclick="modLez('${l.id}')">Modifica</button> <button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
+    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}${l.anno ? ' · ' + l.anno + '° anno' : ''}${l.credito_libero ? ' · <b>credito libero</b>' : ''}${l.pausa_minuti ? ' · pausa ' + l.pausa_minuti + ' min' : ''}</td><td>${linkRilev(l)} <button class="pic" onclick="modLez('${l.id}')">Modifica</button> <button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
   const F = $('#fl');
   if (m) {
     F.corso_id.value = m.corso_id; F.aula_id.value = m.aula_id; F.tipo.value = m.tipo;
-    F.obbligatoria.checked = !!m.obbligatoria; F.credito_libero.checked = !!m.credito_libero; F.pausa_minuti.value = m.pausa_minuti || 0;
+    F.obbligatoria.checked = !!m.obbligatoria; F.anno.value = m.anno ?? ''; F.credito_libero.checked = !!m.credito_libero; F.pausa_minuti.value = m.pausa_minuti || 0;
     F.inizio.value = locDT(m.inizio); F.fine.value = locDT(m.fine);
   }
   F.onsubmit = async e => {
     e.preventDefault();
     const f = new FormData(e.target), campi = { corso_id: f.get('corso_id'), aula_id: f.get('aula_id'), tipo: f.get('tipo'), obbligatoria: f.get('obbligatoria') === 'on',
-      credito_libero: f.get('credito_libero') === 'on', pausa_minuti: Math.max(0, parseInt(f.get('pausa_minuti'), 10) || 0) };
+      anno: f.get('anno') ? +f.get('anno') : null, credito_libero: f.get('credito_libero') === 'on', pausa_minuti: Math.max(0, parseInt(f.get('pausa_minuti'), 10) || 0) };
     if (new Date(f.get('fine')) <= new Date(f.get('inizio'))) return alert('La fine deve essere dopo l\'inizio.');
     if (m) {
       chk(await sb.from('lezioni').update({ ...campi, inizio: new Date(f.get('inizio')).toISOString(), fine: new Date(f.get('fine')).toISOString() }).eq('id', m.id));
@@ -525,17 +541,17 @@ async function tPresenze() {
 }
 async function righeLezione(id) {
   const l = D.lezioni.find(x => x.id === id);
-  const [isc, pre, gi, es] = await Promise.all([
-    all(() => sb.from('iscrizioni').select('studenti(id,matricola,cognome,nome)').eq('corso_id', l.corso_id).order('studente_id')),
+  const [iscritti, pre, gi, es] = await Promise.all([
+    attesi(l),
     all(() => sb.from('presenze').select('*').eq('lezione_id', id).order('id')),
     all(() => sb.from('giustificazioni').select('*').eq('lezione_id', id).order('id')),
     all(() => sb.from('presenze_esito').select('studente_id,esito,percentuale').eq('lezione_id', id).order('id')).catch(() => [])
   ]);
   const pm = new Map(pre.map(p => [p.studente_id, p])), gm = new Map(gi.map(g => [g.studente_id, g])), em = new Map(es.map(x => [x.studente_id, x]));
-  const iscritti = isc.map(i => i.studenti).filter(Boolean), insieme = new Set(iscritti.map(x => x.id));
+  const insieme = new Set(iscritti.map(x => x.id));
   const fuori = pre.map(p => p.studente_id).filter(x => !insieme.has(x));
   let extra = [];
-  if (fuori.length) { const q = await sb.from('studenti').select('id,matricola,cognome,nome').in('id', fuori); if (q.error) throw q.error; extra = q.data; }
+  if (fuori.length) { const q = await sb.from('studenti').select(SEL_COLS).in('id', fuori); if (q.error) throw q.error; extra = q.data; }
   const studs = [...iscritti, ...extra].sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
   const righe = studs.map(s => {
     const p = pm.get(s.id), g = gm.get(s.id);
@@ -546,7 +562,7 @@ async function righeLezione(id) {
       : ex?.esito === 'in_corso' ? 'Presente (in corso)' : 'Presente')
       : g ? (g.stato === 'accettata' ? 'Assente giustificato' : g.stato === 'in_attesa' ? 'Assente (giust. in attesa)' : 'Assente')
       : 'Assente';
-    if (!insieme.has(s.id)) stato += ' - non iscritto';
+    if (!insieme.has(s.id)) stato += l.credito_libero ? '' : l.anno != null ? ' - ' + s.anno_corso + '° anno' : ' - non iscritto';
     return [s.matricola, s.cognome, s.nome, stato, p ? fmt(p.creato_il) : '', p?.uscita ? fmt(p.uscita) : '',
       ...(FUNZIONI.qr ? [p ? (p.rete_ok ? 'Si' : 'No') : '', etAnom(p?.anomalia)] : []), ...(FUNZIONI.giustificazioni ? [g?.motivo || ''] : []), ex?.percentuale != null ? ex.percentuale + '%' : '', p?.motivazione || ''];
   });
@@ -560,7 +576,7 @@ async function mostra() {
   const da = ULT.righe.filter(r => r[3].includes('verificare')).length;
   const gi = ULT.righe.filter(r => r[3].includes('giustificato')).length;
   const um = ULT.righe.filter(r => r[3].startsWith('Da verificare')).length;
-  $('#pt').innerHTML = `<div class="kpi"><div><b>${pres}</b><span>presenti su ${ULT.righe.length} iscritti</span></div><div><b>${da}</b><span>da verificare</span></div><div><b>${gi}</b><span>assenze giustificate</span></div><div><b>${ULT.righe.length - pres - gi - um}</b><span>assenti</span></div></div>` +
+  $('#pt').innerHTML = `<div class="kpi"><div><b>${pres}</b><span>${ULT.l.credito_libero ? 'presenti (credito libero)' : 'presenti su ' + ULT.righe.length + ' attesi'}</span></div><div><b>${da}</b><span>da verificare</span></div><div><b>${gi}</b><span>assenze giustificate</span></div><div><b>${ULT.righe.length - pres - gi - um}</b><span>assenti</span></div></div>` +
     `<div class="tab-wrap"><table><tr>${ULT.intest.map(h => `<th>${h}</th>`).join('')}<th></th></tr>` +
     ULT.righe.map((r, k) => `<tr>${r.map((c, i) => `<td>${i === 3 ? chip(c) : esc(c)}</td>`).join('')}<td>${azione(r, k)}</td></tr>`).join('') + '</table></div>';
 }
@@ -584,15 +600,16 @@ async function xCorso() {
   const l0 = D.lezioni.find(x => x.id === $('#pl').value);
   const lez = D.lezioni.filter(x => x.corso_id === l0.corso_id).sort((a, b) => new Date(a.inizio) - new Date(b.inizio));
   const ids = lez.map(x => x.id);
+  const chiavi = new Map(); lez.forEach(l => chiavi.set(l.credito_libero ? 'L' : l.anno != null ? 'A' + l.anno : 'C', l));
   const [isc, pre, gi, es] = await Promise.all([
-    all(() => sb.from('iscrizioni').select('studenti(id,matricola,cognome,nome)').eq('corso_id', l0.corso_id).order('studente_id')),
+    Promise.all([...chiavi.values()].map(attesi)).then(a => a.flat()),
     all(() => sb.from('presenze').select('lezione_id,studente_id,anomalia,manuale').in('lezione_id', ids).order('id')),
     all(() => sb.from('giustificazioni').select('lezione_id,studente_id,stato').in('lezione_id', ids).eq('stato', 'accettata').order('id')),
     all(() => sb.from('presenze_esito').select('lezione_id,studente_id,esito').in('lezione_id', ids).order('id')).catch(() => [])
   ]);
   const E = new Map(es.map(x => [x.lezione_id + x.studente_id, x.esito]));
   const P = new Map(pre.map(p => [p.lezione_id + p.studente_id, p])), G = new Set(gi.map(g => g.lezione_id + g.studente_id));
-  const iscritti = isc.map(i => i.studenti).filter(Boolean), insieme = new Set(iscritti.map(x => x.id));
+  const iscritti = [...new Map(isc.map(x => [x.id, x])).values()], insieme = new Set(iscritti.map(x => x.id));
   const fuori = [...new Set(pre.map(p => p.studente_id).filter(x => !insieme.has(x)))];
   let extra = [];
   if (fuori.length) { const q = await sb.from('studenti').select('id,matricola,cognome,nome').in('id', fuori); if (q.error) return alert('Errore: ' + q.error.message); extra = q.data; }
@@ -628,7 +645,7 @@ async function tAnomalie() {
     <tr><th>Quando</th><th>Studente</th><th>Corso</th><th>Aula</th><th>Anomalia</th><th>IP</th></tr>
     ${rows.map(r => `<tr><td>${fmt(r.creato_il)}</td><td>${esc(r.cognome)} ${esc(r.nome)} (${esc(r.matricola)})</td><td>${esc(r.corso)}</td><td>${esc(r.aula)}</td><td>${esc(txt(r.anomalia))}</td><td>${esc(r.ip)}</td></tr>`).join('') || '<tr><td colspan="6">Nessuna anomalia</td></tr>'}</table></div>`;
   const t = await sb.from('tentativi').select('*, studenti(matricola,cognome,nome), lezioni(inizio, corsi(nome))').order('creato_il', { ascending: false }).limit(200);
-  const labT = { codice_scaduto: 'Codice scaduto', codice_non_valido: 'Codice non valido', non_iscritto: 'Non iscritto al corso', account_non_collegato: 'Email non presente nell\'elenco studenti' };
+  const labT = { codice_scaduto: 'Codice scaduto', codice_non_valido: 'Codice non valido', non_iscritto: 'Non iscritto / anno non ammesso', account_non_collegato: 'Email non presente nell\'elenco studenti' };
   V.insertAdjacentHTML('beforeend', `<h2>Tentativi non riusciti (ultimi 200)</h2>
     <p class="muted">Ogni scansione che non ha registrato la presenza resta qui con il motivo. Serve per verificare chi dice "ho provato ma non ha funzionato".</p>` +
     (t.error ? '<div class="warn">Questa sezione richiede l\'aggiornamento del database (file aggiornamento_02.sql).</div>'
