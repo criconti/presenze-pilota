@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=17">
+<link rel="stylesheet" href="moderno.css?v=19">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=5"></script>
@@ -538,14 +538,26 @@ async function tLezioni() {
   await loadBase();
   const m = LEZ_MOD ? D.lezioni.find(x => x.id === LEZ_MOD) : null;
   V.innerHTML = `<h2>${m ? 'Modifica lezione' : 'Nuova lezione o evento'}</h2>
-    <form id="fl"><div class="riga"><select name="corso_id" required>${opt(D.corsi, c => c.nome)}</select><select name="aula_id" required>${opt(D.aule, a => (a.sedi?.nome || '') + ' · ' + a.nome)}</select>
-    <select name="tipo"><option value="lezione">Lezione</option><option value="evento">Evento</option></select>
-    <label><input type="checkbox" name="obbligatoria" checked> Obbligatoria</label>
-    <label title="Chi ha lo stesso anno o un anno superiore puo' timbrare; chi e' di un anno inferiore no. Senza anno possono timbrare tutti.">Anno <select name="anno"><option value="">Tutti gli anni</option>${OPT_ANNI}</select></label>
-    <label title="Aperta a tutti: nessun controllo, si raccolgono solo le presenze"><input type="checkbox" name="credito_libero"> Credito libero</label>
-    <label title="Minuti di intervallo da togliere alla durata per calcolare la presenza">Pausa (min) <input type="number" name="pausa_minuti" value="0" min="0" max="240" style="width:70px"></label></div>
-    <div class="riga"><label>Inizio <input type="datetime-local" name="inizio" required></label><label>Fine <input type="datetime-local" name="fine" required></label>
-    ${m ? '' : '<label>Ripeti ogni settimana per <input type="number" name="n" value="1" min="1" max="30" style="width:70px"> volte</label>'}<button>${m ? 'Salva modifiche' : 'Crea'}</button>${m ? '<button type="button" class="sec" onclick="LEZ_MOD=null;tLezioni()">Annulla</button>' : ''}</div></form>
+    <form id="fl" class="modulo">
+      <div class="sez"><h3>Cosa</h3><div class="fg">
+        <label class="cp"><span>Corso</span><select name="corso_id" required>${opt(D.corsi, c => c.nome)}</select></label>
+        <label class="cp"><span>Aula</span><select name="aula_id" required>${opt(D.aule, a => (a.sedi?.nome || '') + ' · ' + a.nome)}</select></label>
+        <label class="cp"><span>Tipo</span><select name="tipo"><option value="lezione">Lezione</option><option value="evento">Evento</option></select></label>
+      </div></div>
+      <div class="sez"><h3>Quando</h3><div class="fg">
+        <label class="cp"><span>Inizio</span><input type="datetime-local" name="inizio" required></label>
+        <label class="cp"><span>Fine</span><input type="datetime-local" name="fine" required></label>
+        ${m ? '' : '<label class="cp"><span>Ripeti ogni settimana per (volte)</span><input type="number" name="n" value="1" min="1" max="30"></label>'}
+      </div></div>
+      <div class="sez"><h3>Chi deve esserci</h3><div class="fg">
+        <label class="cp"><span>Anno di facolt&agrave;</span><select name="anno"><option value="">Tutti gli anni</option>${OPT_ANNI}</select><small>Entra chi &egrave; di questo anno o di un anno superiore.</small></label>
+        <label class="cp"><span>Pausa da togliere (minuti)</span><input type="number" name="pausa_minuti" value="0" min="0" max="240"><small>Non conta per la soglia di presenza.</small></label>
+        <div class="cp"><span>Opzioni</span>
+          <label class="ck"><input type="checkbox" name="obbligatoria" checked> Obbligatoria</label>
+          <label class="ck"><input type="checkbox" name="credito_libero"> Credito libero <small>aperta a tutti, si raccolgono solo le presenze</small></label></div>
+      </div></div>
+      <div class="riga"><button>${m ? 'Salva modifiche' : 'Crea'}</button>${m ? '<button type="button" class="sec" onclick="LEZ_MOD=null;tLezioni()">Annulla</button>' : ''}</div>
+    </form>
     <div class="tab-wrap"><table class="al-centro"><tr><th>Stato</th><th>Data</th><th>Fine</th><th>Corso</th><th>Aula</th><th>Tipo</th><th></th></tr>
     ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}${l.anno ? ' · ' + l.anno + '° anno' : ''}${l.credito_libero ? ' · <b>credito libero</b>' : ''}${l.pausa_minuti ? ' · pausa ' + l.pausa_minuti + ' min' : ''}</td><td><div class="azioni-riga">${linkRilev(l)}${KEBAB(l.id)}</div></td></tr>`).join('')}</table></div>`;
   const F = $('#fl');
@@ -554,6 +566,8 @@ async function tLezioni() {
     F.obbligatoria.checked = !!m.obbligatoria; F.anno.value = m.anno ?? ''; F.credito_libero.checked = !!m.credito_libero; F.pausa_minuti.value = m.pausa_minuti || 0;
     F.inizio.value = locDT(m.inizio); F.fine.value = locDT(m.fine);
   }
+  const sync = () => { F.anno.disabled = F.credito_libero.checked; if (F.credito_libero.checked) F.anno.value = ''; };
+  F.credito_libero.onchange = sync; sync();
   F.onsubmit = async e => {
     e.preventDefault();
     const f = new FormData(e.target), campi = { corso_id: f.get('corso_id'), aula_id: f.get('aula_id'), tipo: f.get('tipo'), obbligatoria: f.get('obbligatoria') === 'on',

@@ -155,3 +155,20 @@ table.al-centro td{vertical-align:middle}
 table.al-centro td button.pic{margin-bottom:0}
 .azioni-riga{display:flex;align-items:center;gap:6px}
 .azioni-riga .pic{margin:0;height:38px;min-height:38px;box-sizing:border-box;white-space:nowrap}
+
+/* caselle di spunta: piccole, senza il riquadro verde dei campi di testo */
+input[type=checkbox],input[type=radio]{padding:0;min-height:0;width:18px;height:18px;flex:none;accent-color:var(--verde);box-shadow:none;border-radius:4px}
+input[type=checkbox]:focus,input[type=radio]:focus{box-shadow:none}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid #1B7F63;outline-offset:2px}
+
+/* modulo lezione ordinato in sezioni */
+form.modulo{background:var(--foglio,#fff);border:1px solid var(--linea,#d5dcd8);border-radius:12px;padding:16px 18px;margin:8px 0 18px}
+form.modulo .sez{margin:0 0 14px}
+form.modulo h3{font-size:.8rem;font-weight:700;color:var(--tenue);margin:0 0 8px;letter-spacing:.02em}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.cp{display:flex;flex-direction:column;gap:5px;font-size:.9rem;color:var(--inchiostro,#16231d)}
+.cp>span{font-weight:600}
+.cp small{color:var(--tenue);font-size:.8rem;font-weight:400}
+.cp input:not([type=checkbox]),.cp select{width:100%}
+label.ck{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem;color:var(--inchiostro,#16231d);min-height:36px}
+.cp select:disabled{opacity:.5}
