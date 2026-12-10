@@ -149,3 +149,7 @@ tr.sede-riga .ico{vertical-align:-3px;margin-right:8px;color:#2D4A8C}
 
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1B9E6F;margin-right:7px;vertical-align:middle;animation:pulsa 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.dot{animation:none}}
+
+/* righe con pulsanti: testo centrato in verticale, senza margine sotto i pulsanti */
+table.al-centro td{vertical-align:middle}
+table.al-centro td button.pic{margin-bottom:0}
