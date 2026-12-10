@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=21">
+<link rel="stylesheet" href="moderno.css?v=22">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=5"></script>
@@ -224,7 +224,7 @@ async function delCorso(id) {
 
 /* ---------- ANNO DI FACOLTA' ---------- */
 const OPT_ANNI = [1,2,3,4,5,6].map(n => `<option value="${n}">${n}° anno</option>`).join('');
-const SEL_COLS = 'id,matricola,cognome,nome,anno_corso';
+const SEL_COLS = 'id,matricola,cognome,nome,anno_corso,provvisoria';
 // Studenti attesi a una lezione: credito libero = nessuno; con anno = quelli di quell'anno; senza anno = tutti
 async function attesi(l) {
   if (l.credito_libero) return [];
@@ -232,20 +232,35 @@ async function attesi(l) {
 }
 
 /* ---------- STUDENTI ---------- */
+const annoAcc = d => { const y = d.getFullYear(); return d.getMonth() >= 8 ? `${y}/${String(y + 1).slice(2)}` : `${y - 1}/${String(y).slice(2)}`; };
+function optAA() {
+  const n = new Date(), y = +annoAcc(n).slice(0, 4), cur = annoAcc(n);
+  const lista = [`${y - 1}/${String(y).slice(2)}`, cur, `${y + 1}/${String(y + 2).slice(2)}`];
+  const def = n.getMonth() >= 5 && n.getMonth() <= 7 ? lista[2] : cur;
+  return lista.map(a => `<option value="${a}"${a === def ? ' selected' : ''}>${a}</option>`).join('');
+}
 async function tStudenti() {
   await loadBase();
   V.innerHTML = `<h2>Aggiungi uno studente</h2>
-    <form id="ns" class="riga"><input name="matricola" placeholder="Matricola" required style="width:130px"><input name="cognome" placeholder="Cognome" required><input name="nome" placeholder="Nome" required>
+    <form id="ns" class="riga"><input name="matricola" placeholder="Matricola (vuota = provvisoria)" style="width:290px"><input name="cognome" placeholder="Cognome" required><input name="nome" placeholder="Nome" required>
       <select name="anno" title="Anno di facolta'">${OPT_ANNI}</select>
 <button>Aggiungi</button></form><div id="nsr"></div>
-    <h2>Importa studenti</h2>
-    <p>Una riga per studente, dall'elenco ufficiale: <code>matricola ; cognome ; nome</code> e, se vuoi, <code>; anno</code> come quarta colonna. Da Excel: copia le colonne e incollale qui sotto, oppure carica un file .csv. Se la riga non ha l'anno, vale quello scelto qui sotto. La matricola identifica la persona: se una riga contraddice uno studente gia' presente, non viene importata e te lo segnalo.</p>
-    <div class="riga"><label>Anno di facolta' <select id="ia">${OPT_ANNI}</select></label><input type="file" id="f" accept=".csv,.txt"></div>
-    <textarea id="t" rows="8" placeholder="123456;Rossi;Mario;1"></textarea>
-    <p><button onclick="importa()">Importa</button></p><div id="ris"></div>
+    <p class="muted">La matricola non e' ancora stata assegnata? Lasciala vuota: Present3 usa una matricola provvisoria (AM2001, AM2002...) e la sostituisci appena arriva quella ufficiale, dal menu a tre puntini dello studente.</p>
+    <h2>Carica l'elenco dell'anno</h2>
+    <p>Dall'elenco ufficiale, una riga per studente: <code>matricola ; cognome ; nome ; anno</code>. Puoi caricare un file Excel (.xlsx) o .csv, oppure incollare le colonne qui sotto. Nessuna matricola? Lascia la prima colonna vuota. <b>Prima di scrivere qualsiasi cosa ti mostro che cosa cambierebbe</b>; se poi trovi un errore, correggi il file e ricaricalo: cambiano solo le differenze.</p>
+    <div class="riga"><label>Anno accademico <select id="ia-aa">${optAA()}</select></label><label>Anno di facolta' se manca nel file <select id="ia">${OPT_ANNI}</select></label><input type="file" id="f" accept=".csv,.txt,.xlsx,.xls"></div>
+    <textarea id="t" rows="6" placeholder="123456;Rossi;Mario;1"></textarea>
+    <p><button onclick="anteprima()">Controlla l'elenco</button> <span class="muted">Non scrive niente.</span></p><div id="ris"></div>
     <h2>Elenco studenti</h2>
-    <div class="riga"><input id="cerca" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoStud()"><select id="fa" onchange="elencoStud()"><option value="">Tutti gli anni</option>${OPT_ANNI}</select><button class="pic" onclick="xLink()" title="Scarica un Excel con il link personale degli studenti mostrati">${XLS}Scarica link</button></div><div id="elenco">Caricamento…</div>`;
-  $('#f').onchange = async e => { $('#t').value = await e.target.files[0].text(); };
+    <div class="riga"><input id="cerca" type="search" placeholder="Cerca per cognome, nome o matricola" oninput="elencoStud()"><select id="fa" onchange="elencoStud()"><option value="">Tutti gli anni</option>${OPT_ANNI}<option value="prov">In attesa di matricola</option></select><button class="pic" onclick="xLink()" title="Scarica un Excel con il link personale degli studenti mostrati">${XLS}Scarica link</button></div><div id="elenco">Caricamento…</div>`;
+  $('#f').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (/\.xlsx?$/i.test(f.name)) {
+      const wb = XLSX.read(await f.arrayBuffer());
+      const rr = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+      $('#t').value = rr.map(r => r.slice(0, 4).map(x => String(x).trim()).join('\t')).join('\n');
+    } else $('#t').value = await f.text();
+  };
   $('#ns').onsubmit = aggiungiStudente;
   S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id'));
   elencoStud();
@@ -253,27 +268,33 @@ async function tStudenti() {
 async function aggiungiStudente(e) {
   e.preventDefault();
   const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, x.trim()]));
-  let st = S.find(x => x.matricola === v.matricola);
+  let st = v.matricola ? S.find(x => x.matricola === v.matricola) : null;
   if (st && (norm(st.cognome) !== norm(v.cognome) || norm(st.nome) !== norm(v.nome))) {
     return alert(`La matricola ${v.matricola} e' gia' di ${st.cognome} ${st.nome}: non la sovrascrivo. Controlla i dati.`);
   }
+  if (!v.matricola) {
+    const om = S.find(x => norm(x.cognome) === norm(v.cognome) && norm(x.nome) === norm(v.nome));
+    if (om) return alert(`Esiste gia' ${om.cognome} ${om.nome} (matricola ${om.matricola}). Se e' un omonimo, aggiungilo con la sua matricola.`);
+  }
   if (!st) {
     const r = await sb.from('studenti').insert({ matricola: v.matricola, cognome: v.cognome, nome: v.nome, anno_corso: +v.anno || 1 }).select(SEL_COLS).single();
-    if (r.error) return alert('Errore: ' + r.error.message + (/null value|email/i.test(r.error.message) ? '\nHai eseguito lo script aggiornamento_08.sql in Supabase?' : ''));
+    if (r.error) return alert('Errore: ' + r.error.message);
     st = r.data; S.push(st); S.sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome));
   }
-  $('#nsr').innerHTML = `<div class="ok">Aggiunto <b>${esc(st.cognome)} ${esc(st.nome)}</b>.</div>`;
+  $('#nsr').innerHTML = `<div class="ok">Aggiunto <b>${esc(st.cognome)} ${esc(st.nome)}</b>${st.provvisoria ? ` con matricola provvisoria <b>${esc(st.matricola)}</b>` : ''}.</div>`;
   e.target.reset(); elencoStud();
 }
 let S = [];
+const passaFiltro = (x, q, fa) => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || (fa === 'prov' ? x.provvisoria : String(x.anno_corso) === fa));
 function elencoStud() {
   const q = ($('#cerca')?.value || '').toLowerCase().trim();
   const fa = $('#fa')?.value || '';
-  const f = S.filter(x => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || String(x.anno_corso) === fa));
+  const f = S.filter(x => passaFiltro(x, q, fa));
+  const nProv = S.filter(x => x.provvisoria).length;
   $('#elenco').innerHTML = `<div class="tab-wrap"><table class="al-centro"><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Anno</th><th></th></tr>
-    ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td><td>${x.anno_corso != null ? x.anno_corso + '°' : ''}</td>
+    ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}${x.provvisoria ? ' <span class="chip warn" title="Matricola provvisoria: sostituiscila con quella ufficiale dal menu a tre puntini">In attesa matricola</span>' : ''}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td><td>${x.anno_corso != null ? x.anno_corso + '°' : ''}</td>
     <td><div class="azioni-riga"><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Copia link</button><button class="pic" aria-label="Altre azioni" aria-haspopup="menu" onclick="menuRiga(event,'${x.id}','stud')" style="padding:6px 8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
-    <p class="muted">${f.length > 100 ? 'Mostrati i primi 100 di ' + f.length + ': affina la ricerca.' : f.length + ' studenti'}</p>`;
+    <p class="muted">${f.length > 100 ? 'Mostrati i primi 100 di ' + f.length + ': affina la ricerca.' : f.length + ' studenti'}${nProv ? ` · ${nProv} in attesa di matricola` : ''}</p>`;
 }
 const urlStud = t => new URL('studente.html?t=' + t, location.href).href;
 function avviso(t) {
@@ -290,7 +311,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiMenu()
 let scrollMenu = 0;
 window.addEventListener('scroll', () => { if (Math.abs(scrollY - scrollMenu) > 40) chiudiMenu(); }, true);
 const KEBAB = id => `<button class="pic" aria-label="Altre azioni" aria-haspopup="menu" onclick="menuRiga(event,'${id}')" style="padding:6px 8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`;
-const MENU_VOCI = { stud: id => [['Modifica', `modStud('${id}')`], ['Nuovo link…', `nuovoLink('${id}')`], ['Elimina', `delStud('${id}')`, true]],
+const MENU_VOCI = { stud: id => [...(S.find(y => y.id === id)?.provvisoria ? [['Assegna matricola ufficiale…', `assegnaMatr('${id}')`]] : []), ['Modifica', `modStud('${id}')`], ['Nuovo link…', `nuovoLink('${id}')`], ['Elimina', `delStud('${id}')`, true]],
                     lez: id => [['Modifica', `modLez('${id}')`], ['Elimina', `delLez('${id}')`, true]] };
 function menuStud(ev, id) { menuRiga(ev, id, 'stud'); }
 function menuRiga(ev, id, tipo) {
@@ -321,7 +342,7 @@ async function nuovoLink(id) {
 }
 async function xLink() {
   const q = ($('#cerca')?.value || '').toLowerCase().trim(), fa = $('#fa')?.value || '';
-  const ids = new Set(S.filter(x => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || String(x.anno_corso) === fa)).map(x => x.id));
+  const ids = new Set(S.filter(x => passaFiltro(x, q, fa)).map(x => x.id));
   const t = await all(() => sb.from('studenti').select('id,matricola,cognome,nome,anno_corso,token').order('cognome').order('id'));
   const righe = t.filter(x => ids.has(x.id)).map(x => [x.matricola, x.cognome, x.nome, x.anno_corso, urlStud(x.token)]);
   const wb = XLSX.utils.book_new();
@@ -348,45 +369,101 @@ async function delStud(id) {
   tStudenti();
 }
 const norm = t => (t || '').toLowerCase().replace(/\s+/g, ' ').trim();
-async function importa() {
-  const corso = '', annoDef = +$('#ia').value || 1;
-  const righe = $('#t').value.split(/\r?\n/).map(l => l.split(/[;\t,]/).map(x => x.trim())).filter(r => r.length >= 3 && r[0]);
-  if (righe.length && /matricola/i.test(righe[0][0])) righe.shift();
-  if (!righe.length) return alert('Nessuna riga valida');
-  $('#ris').innerHTML = 'Importazione in corso…';
-  const conflitti = [], rows = [], viste = new Set();
-  try {
-    const cand = righe.map(r => { const a = parseInt(r[3], 10); return { matricola: r[0], cognome: r[1], nome: r[2], anno_corso: a >= 1 && a <= 6 ? a : annoDef }; });
-    const exM = new Map();
-    for (let i = 0; i < cand.length; i += 100) {
-      const ch = cand.slice(i, i + 100);
-      const a = await sb.from('studenti').select(SEL_COLS).in('matricola', ch.map(x => x.matricola));
-      if (a.error) throw a.error;
-      a.data.forEach(x => exM.set(x.matricola, x));
-    }
-    for (const r of cand) {
-      const m = exM.get(r.matricola);
-      if (viste.has(r.matricola)) { conflitti.push(`${r.matricola} ${r.cognome} ${r.nome}: matricola ripetuta nell'elenco`); continue; }
-      if (m && (norm(m.cognome) !== norm(r.cognome) || norm(m.nome) !== norm(r.nome))) { conflitti.push(`${r.matricola}: nel sistema c'e' gia' ${m.cognome} ${m.nome}, nell'elenco ${r.cognome} ${r.nome}`); continue; }
-      viste.add(r.matricola); rows.push(r);
-    }
-    const ids = [];
-    for (let i = 0; i < rows.length; i += 300) {
-      const r = await sb.from('studenti').upsert(rows.slice(i, i + 300), { onConflict: 'matricola' }).select('id');
-      if (r.error) throw r.error;
-      ids.push(...r.data.map(x => x.id));
-    }
-    for (let i = 0; corso && i < ids.length; i += 500) {
-      const r = await sb.from('iscrizioni').upsert(ids.slice(i, i + 500).map(id => ({ corso_id: corso, studente_id: id })), { onConflict: 'corso_id,studente_id' });
-      if (r.error) throw r.error;
-    }
-    const cambiati = rows.filter(r => { const m = exM.get(r.matricola); return m && m.anno_corso !== r.anno_corso; }).length;
-    $('#ris').innerHTML = (ids.length ? `<div class="ok">Importati <b>${ids.length}</b> studenti${corso ? ' e iscritti al corso' : ''}${cambiati ? ` (anno aggiornato per ${cambiati})` : ''}.</div>` : '')
-      + (conflitti.length ? `<div class="warnbox"><b>${conflitti.length} righe NON importate</b> (dati in contrasto con quelli gia' presenti):<br>${conflitti.slice(0, 50).map(esc).join('<br>')}<br><small>Controlla l'elenco ufficiale; se il dato nel sistema e' sbagliato correggilo con Modifica nell'elenco qui sotto, poi reimporta.</small></div>` : '');
-    S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id')); elencoStud();
-  } catch (e) {
-    $('#ris').innerHTML = `<div class="err">${esc(e.message)}</div>`;
-  }
+async function assegnaMatr(id) {
+  const x = S.find(y => y.id === id);
+  const m = prompt('Matricola ufficiale di ' + x.cognome + ' ' + x.nome + ' (adesso ' + x.matricola + '):');
+  if (m === null) return;
+  const r = await sb.rpc('assegna_matricola', { p_id: id, p_matricola: m });
+  if (r.error) return alert(r.error.message);
+  if (!r.data.ok) return alert(r.data.errore);
+  avviso('Matricola aggiornata: ' + x.cognome + ' ' + x.nome);
+  S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id')); elencoStud();
+}
+
+/* ---------- CARICAMENTO ELENCO CON ANTEPRIMA ---------- */
+let IMP = null;
+function righeImport() {
+  const annoDef = +$('#ia').value || 1;
+  const righe = $('#t').value.split(/\r?\n/).map(l => l.split(/[;\t,]/).map(x => x.trim())).filter(r => r.some(x => x));
+  if (righe.length && (/matricola/i.test(righe[0][0] || '') || /cognome/i.test(righe[0][1] || ''))) righe.shift();
+  return righe.map(r => ({ matricola: r[0] || '', cognome: r[1] || '', nome: r[2] || '', anno: r[3] ? String(r[3]).replace(/[°º]/g, '').trim() : annoDef }));
+}
+async function anteprima() {
+  const rows = righeImport();
+  if (!rows.length) return alert('Nessuna riga: carica un file o incolla l\'elenco.');
+  const aa = $('#ia-aa').value;
+  $('#ris').innerHTML = '<p>Controllo in corso…</p>';
+  const r = await sb.rpc('anteprima_import', { p_anno_acc: aa, p_righe: rows });
+  if (r.error) return $('#ris').innerHTML = `<div class="err">${esc(r.error.message)}<br><small>Hai eseguito aggiornamento_17.sql in Supabase?</small></div>`;
+  if (!r.data.ok) return $('#ris').innerHTML = `<div class="err">${esc(r.data.errore)}</div>`;
+  IMP = { aa, rows, p: r.data };
+  mostraAnteprima();
+}
+const nomeC = x => esc(x.cognome) + ' ' + esc(x.nome);
+function lista(titolo, righe, aperto) {
+  if (!righe.length) return '';
+  return `<details class="imp-det"${aperto ? ' open' : ''}><summary>${titolo} <b>(${righe.length})</b></summary><div class="tab-wrap"><table class="al-centro">${righe.slice(0, 100).join('')}</table></div>${righe.length > 100 ? `<p class="muted">Mostrati i primi 100 di ${righe.length}.</p>` : ''}</details>`;
+}
+function mostraAnteprima() {
+  const { aa, p } = IMP;
+  const passano = p.modificati.filter(m => m.prima != null && m.anno > m.prima);
+  const restano = p.modificati.filter(m => m.prima != null && m.anno === m.prima);
+  const indietro = p.modificati.filter(m => m.prima != null && m.anno < m.prima);
+  const senzaPrima = p.modificati.filter(m => m.prima == null);
+  const nNuovi = p.nuovi.length + p.provvisori.length;
+  const daFare = nNuovi + p.modificati.length + p.collegamenti.length + p.nomi_diversi.length;
+  const att = p.collegamenti.length + p.nomi_diversi.length + p.da_controllare.length + indietro.length;
+  const k = (n, t, a) => `<div${a ? ' class="att"' : ''}><b>${n}</b><span>${t}</span></div>`;
+  let h = `<h3>Anteprima per l'anno accademico <b>${esc(aa)}</b> <small class="muted">(${p.righe} righe lette — non e' stato scritto ancora niente)</small></h3>
+    <div class="imp-k">${k(nNuovi, 'Studenti nuovi')}${k(passano.length, 'Passano all\'anno dopo')}${k(restano.length + senzaPrima.length, 'Restano allo stesso anno')}${k(p.invariati, 'Gia\' a posto')}${att ? k(att, 'Da guardare', true) : ''}</div>`;
+
+  if (p.collegamenti.length) h += `<div class="imp-sez att"><h3>Sono gia' nell'elenco con una matricola provvisoria?</h3>
+    <p class="muted">Questi nomi del file somigliano a studenti con matricola provvisoria. Se e' la stessa persona la matricola viene sostituita e restano link, ciondolo e presenze; altrimenti viene creato un nuovo studente.</p>
+    ${p.collegamenti.map(c => c.candidati.length === 1
+      ? `<label><input type="checkbox" data-coll="${esc(c.matricola)}" data-p="${c.candidati[0].id}" checked><span><b>${nomeC(c)}</b> — matricola ${esc(c.matricola)}<br><small class="muted">Stessa persona di ${esc(c.candidati[0].matricola)}: sostituisci la matricola provvisoria</small></span></label>`
+      : `<label><span><b>${nomeC(c)}</b> — matricola ${esc(c.matricola)}<br><select data-coll="${esc(c.matricola)}"><option value="">— scegli —</option>${c.candidati.map(x => `<option value="${x.id}">Stessa persona di ${esc(x.matricola)}</option>`).join('')}<option value="nuovo">Nessuno: e' un nuovo studente</option></select></span></label>`).join('')}
+    <p><button class="sec" onclick="document.querySelectorAll('[data-coll][type=checkbox]').forEach(c=>c.checked=true)">Seleziona tutti</button> <button class="sec" onclick="document.querySelectorAll('[data-coll][type=checkbox]').forEach(c=>c.checked=false)">Togli tutti</button></p></div>`;
+
+  if (p.nomi_diversi.length) h += `<div class="imp-sez att"><h3>Stessa matricola, nome diverso</h3>
+    <p class="muted">Per sicurezza non cambio il nome di nessuno da solo: spunta solo se il nome nel file e' quello giusto.</p>
+    ${p.nomi_diversi.map(n => `<label><input type="checkbox" data-nome="1" data-m="${esc(n.matricola)}"><span><b>${esc(n.matricola)}</b>: nel sistema <b>${esc(n.nel_sistema)}</b>, nel file <b>${nomeC(n)}</b><br><small class="muted">Spunta per usare il nome del file</small></span></label>`).join('')}</div>`;
+
+  if (p.da_controllare.length) h += `<div class="imp-sez att"><h3>Righe che non posso usare</h3><p class="muted">Queste righe vengono saltate. Correggi il file e ricaricalo: le altre non cambieranno.</p>
+    <ul>${p.da_controllare.map(d => `<li>Riga ${d.riga}: <b>${esc([d.matricola, d.cognome, d.nome].filter(Boolean).join(' '))}</b> — ${esc(d.motivo)}</li>`).join('')}</ul></div>`;
+
+  if (indietro.length) h += `<div class="imp-sez att"><h3>Tornano a un anno piu' basso</h3><p class="muted">Controlla che non sia un errore nel file.</p>
+    <ul>${indietro.map(m => `<li><b>${nomeC(m)}</b> (${esc(m.matricola)}): da ${m.prima}° a ${m.anno}°</li>`).join('')}</ul></div>`;
+
+  h += lista('Studenti nuovi', p.nuovi.map(n => `<tr><td>${esc(n.matricola)}</td><td>${esc(n.cognome)}</td><td>${esc(n.nome)}</td><td>${n.anno}°</td></tr>`))
+    + lista('Senza matricola: avranno una matricola provvisoria (AM...)', p.provvisori.map(n => `<tr><td>—</td><td>${esc(n.cognome)}</td><td>${esc(n.nome)}</td><td>${n.anno}°</td></tr>`))
+    + lista('Passano all\'anno dopo', passano.map(m => `<tr><td>${esc(m.matricola)}</td><td>${esc(m.cognome)}</td><td>${esc(m.nome)}</td><td>${m.prima}° → ${m.anno}°</td></tr>`))
+    + lista('Restano allo stesso anno (ripetenti o conferma)', [...restano, ...senzaPrima].map(m => `<tr><td>${esc(m.matricola)}</td><td>${esc(m.cognome)}</td><td>${esc(m.nome)}</td><td>${m.anno}°</td></tr>`))
+    + lista('Non nel file: restano nell\'elenco, non vengono cancellati', p.non_presenti.map(m => `<tr><td>${esc(m.matricola)}</td><td>${esc(m.cognome)}</td><td>${esc(m.nome)}</td><td>${m.provvisoria ? 'in attesa matricola' : ''}</td></tr>`).concat(p.non_presenti_n > p.non_presenti.length ? [`<tr><td colspan="4" class="muted">… e altri ${p.non_presenti_n - p.non_presenti.length}</td></tr>`] : []));
+
+  h += daFare || p.da_controllare.length
+    ? `<p style="margin-top:18px"><button onclick="applicaImport()"${daFare ? '' : ' disabled'}>Applica all'anno ${esc(aa)}</button> <button class="sec" onclick="IMP=null;$('#ris').innerHTML=''">Annulla</button></p>`
+    : '<div class="ok">Tutto gia\' a posto: non c\'e\' niente da cambiare.</div>';
+  $('#ris').innerHTML = h;
+}
+async function applicaImport() {
+  if (!IMP) return;
+  const collega = [...document.querySelectorAll('[data-coll]')].map(el => {
+    if (el.type === 'checkbox') return { matricola: el.dataset.coll, provvisorio: el.checked ? el.dataset.p : null };
+    if (el.value === '') return null;
+    return { matricola: el.dataset.coll, provvisorio: el.value === 'nuovo' ? null : el.value };
+  }).filter(Boolean);
+  const nomiOk = [...document.querySelectorAll('[data-nome]:checked')].map(el => el.dataset.m);
+  $('#ris').innerHTML = '<p>Applico…</p>';
+  const r = await sb.rpc('applica_import', { p_anno_acc: IMP.aa, p_righe: IMP.rows, p_collega: collega, p_nomi_ok: nomiOk });
+  if (r.error) return $('#ris').innerHTML = `<div class="err">${esc(r.error.message)}</div>`;
+  const d = r.data;
+  if (!d.ok) return $('#ris').innerHTML = `<div class="err">${esc(d.errore)}</div>`;
+  const parti = [[d.nuovi, 'nuovi'], [d.provvisori, 'con matricola provvisoria'], [d.collegati, 'collegati alla matricola ufficiale'], [d.aggiornati, 'aggiornati'], [d.nomi_aggiornati, 'con il nome corretto']].filter(x => x[0]).map(x => `<b>${x[0]}</b> ${x[1]}`);
+  $('#ris').innerHTML = `<div class="ok">Fatto per l'anno accademico <b>${esc(IMP.aa)}</b>: ${parti.join(', ') || 'niente da cambiare'}${d.invariati ? ` (${d.invariati} erano gia' a posto)` : ''}.</div>`
+    + (d.saltati.length ? `<div class="warnbox"><b>${d.saltati.length} righe saltate</b>:<br>${d.saltati.slice(0, 50).map(x => esc('Riga ' + x.riga + (x.matricola ? ' (' + x.matricola + ')' : '') + ': ' + x.motivo)).join('<br>')}</div>` : '')
+    + '<p class="muted">Se hai sbagliato qualcosa, correggi il file e caricalo di nuovo: cambieranno solo le differenze.</p>';
+  IMP = null;
+  S = await all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id')); elencoStud();
 }
 
 /* ---------- ISCRIZIONI AI CORSI ---------- */

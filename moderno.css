@@ -174,3 +174,17 @@ label.ck{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem
 .cp select:disabled{opacity:.5}
 .rip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin-top:10px;min-height:44px}
 .rip small{color:var(--tenue)}
+
+/* ---------- Caricamento elenco studenti: anteprima ---------- */
+.imp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.imp-k div{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:12px 14px}
+.imp-k b{display:block;font-size:1.7rem;font-family:var(--serif);color:var(--verde);line-height:1.1}
+.imp-k span{color:var(--tenue);font-size:.88rem}
+.imp-k .att{border-color:#E2C27A;background:#FFFBF2}.imp-k .att b{color:var(--ambra)}
+.imp-sez{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:4px 16px 14px;margin:14px 0}
+.imp-sez.att{border-color:#E2C27A;background:#FFFBF2}
+.imp-sez h3{font-size:1.02rem;margin:12px 0 4px}
+.imp-sez label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #EEF1EF;font-weight:400}
+.imp-sez label input[type=checkbox]{width:22px;height:22px;min-height:0;margin-top:2px;flex:none}
+details.imp-det{background:#fff;border:1px solid var(--linea);border-radius:12px;margin:8px 0;padding:2px 14px}
+details.imp-det summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--verde)}
