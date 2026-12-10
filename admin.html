@@ -272,7 +272,7 @@ function elencoStud() {
   const f = S.filter(x => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || String(x.anno_corso) === fa));
   $('#elenco').innerHTML = `<div class="tab-wrap"><table><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Anno</th><th></th></tr>
     ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td><td>${x.anno_corso != null ? x.anno_corso + '°' : ''}</td>
-    <td><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Copia link</button> <button class="pic pe" onclick="nuovoLink('${x.id}')" title="Sostituisce il link: quello vecchio smette di funzionare">Nuovo link</button> <button class="pic" onclick="modStud('${x.id}')">Modifica</button> <button class="pic pe" onclick="delStud('${x.id}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
+    <td><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Copia link</button><button class="pic" aria-label="Altre azioni" aria-haspopup="menu" onclick="menuStud(event,'${x.id}')" style="padding:6px 8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
     <p class="muted">${f.length > 100 ? 'Mostrati i primi 100 di ' + f.length + ': affina la ricerca.' : f.length + ' studenti'}</p>`;
 }
 const urlStud = t => new URL('studente.html?t=' + t, location.href).href;
@@ -283,6 +283,24 @@ function avviso(t) {
 }
 async function copia(u, ok) {
   try { await navigator.clipboard.writeText(u); avviso(ok); } catch (e) { prompt('Copia il link:', u); }
+}
+function chiudiMenu() { document.getElementById('menu-riga')?.remove(); }
+document.addEventListener('click', e => { if (!e.target.closest('#menu-riga')) chiudiMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiMenu(); });
+let scrollMenu = 0;
+window.addEventListener('scroll', () => { if (Math.abs(scrollY - scrollMenu) > 40) chiudiMenu(); }, true);
+function menuStud(ev, id) {
+  ev.stopPropagation();
+  const aperto = document.getElementById('menu-riga'); chiudiMenu(); if (aperto && aperto.dataset.id === id) return;
+  const b = ev.currentTarget.getBoundingClientRect(), m = document.createElement('div');
+  m.id = 'menu-riga'; m.dataset.id = id; m.setAttribute('role', 'menu');
+  m.style.cssText = 'position:fixed;z-index:9998;background:#fff;border:1px solid var(--linea,#d5dcd8);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:4px;min-width:170px';
+  const voce = (t, f, rosso) => `<button role="menuitem" class="quieto" style="display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;cursor:pointer;border-radius:7px;color:${rosso ? '#a32020' : '#16231d'}" onmouseover="this.style.background='#f1f4f2'" onmouseout="this.style.background='none'" onclick="chiudiMenu();${f}">${t}</button>`;
+  m.innerHTML = voce('Modifica', `modStud('${id}')`) + voce('Nuovo link…', `nuovoLink('${id}')`, true) + voce('Elimina', `delStud('${id}')`, true);
+  document.body.appendChild(m); scrollMenu = scrollY;
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.right - w)) + 'px';
+  m.style.top = (b.bottom + h + 8 > innerHeight ? b.top - h - 4 : b.bottom + 4) + 'px';
 }
 async function linkStud(id) {
   const x = S.find(y => y.id === id);
