@@ -172,3 +172,5 @@ form.modulo h3{font-size:.8rem;font-weight:700;color:var(--tenue);margin:0 0 8px
 .cp input:not([type=checkbox]),.cp select{width:100%}
 label.ck{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.92rem;color:var(--inchiostro,#16231d);min-height:36px}
 .cp select:disabled{opacity:.5}
+.rip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin-top:10px;min-height:44px}
+.rip small{color:var(--tenue)}

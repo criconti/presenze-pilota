@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=20">
+<link rel="stylesheet" href="moderno.css?v=21">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=5"></script>
@@ -547,9 +547,10 @@ async function tLezioni() {
       <div class="sez"><h3>Quando</h3><div class="fg">
         <label class="cp"><span>Inizio</span><input type="datetime-local" name="inizio" required></label>
         <label class="cp"><span>Fine</span><input type="datetime-local" name="fine" required></label>
-        ${m ? '' : `<div class="cp"><span>Ripetizione</span><label class="ck"><input type="checkbox" name="ripeti"> Ripeti ogni settimana</label>
-          <div id="rip-n" hidden><label class="cp"><span>Numero totale di lezioni (questa compresa)</span><input type="number" name="n" value="4" min="2" max="30"></label><small id="rip-u"></small></div></div>`}
-      </div></div>
+        </div>
+        ${m ? '' : `<div class="rip"><label class="ck"><input type="checkbox" name="ripeti"> Ripeti ogni settimana</label>
+          <span id="rip-n" hidden><label class="ck">Numero totale di lezioni (questa compresa) <input type="number" name="n" value="4" min="2" max="30" style="width:84px"></label> <small id="rip-u"></small></span></div>`}
+      </div>
       <div class="sez"><h3>Chi deve esserci</h3><div class="fg">
         <label class="cp"><span>Anno di facolt&agrave;</span><select name="anno"><option value="">Tutti gli anni</option>${OPT_ANNI}</select><small>Entra chi &egrave; di questo anno o di un anno superiore.</small></label>
         <label class="cp"><span>Pausa da togliere (minuti)</span><input type="number" name="pausa_minuti" value="0" min="0" max="240"><small>Non conta per la soglia di presenza.</small></label>
