@@ -154,4 +154,4 @@ tr.sede-riga .ico{vertical-align:-3px;margin-right:8px;color:#2D4A8C}
 table.al-centro td{vertical-align:middle}
 table.al-centro td button.pic{margin-bottom:0}
 .azioni-riga{display:flex;align-items:center;gap:6px}
-.azioni-riga button.pic{margin:0;height:38px;min-height:38px}
+.azioni-riga .pic{margin:0;height:38px;min-height:38px;box-sizing:border-box;white-space:nowrap}

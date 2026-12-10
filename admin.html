@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0E5A45">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="stile.css?v=8">
-<link rel="stylesheet" href="moderno.css?v=15">
+<link rel="stylesheet" href="moderno.css?v=17">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js?v=7"></script><script src="common.js?v=5"></script>
@@ -272,7 +272,7 @@ function elencoStud() {
   const f = S.filter(x => (!q || [x.matricola, x.cognome, x.nome].join(' ').toLowerCase().includes(q)) && (!fa || String(x.anno_corso) === fa));
   $('#elenco').innerHTML = `<div class="tab-wrap"><table class="al-centro"><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Anno</th><th></th></tr>
     ${f.slice(0, 100).map(x => `<tr><td>${esc(x.matricola)}</td><td>${esc(x.cognome)}</td><td>${esc(x.nome)}</td><td>${x.anno_corso != null ? x.anno_corso + '°' : ''}</td>
-    <td><div class="azioni-riga"><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Copia link</button><button class="pic" aria-label="Altre azioni" aria-haspopup="menu" onclick="menuStud(event,'${x.id}')" style="padding:6px 8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
+    <td><div class="azioni-riga"><button class="pic" onclick="linkStud('${x.id}')" title="Copia il link personale dello studente">Copia link</button><button class="pic" aria-label="Altre azioni" aria-haspopup="menu" onclick="menuRiga(event,'${x.id}','stud')" style="padding:6px 8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuno studente</td></tr>'}</table></div>
     <p class="muted">${f.length > 100 ? 'Mostrati i primi 100 di ' + f.length + ': affina la ricerca.' : f.length + ' studenti'}</p>`;
 }
 const urlStud = t => new URL('studente.html?t=' + t, location.href).href;
@@ -289,14 +289,18 @@ document.addEventListener('click', e => { if (!e.target.closest('#menu-riga')) c
 document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiMenu(); });
 let scrollMenu = 0;
 window.addEventListener('scroll', () => { if (Math.abs(scrollY - scrollMenu) > 40) chiudiMenu(); }, true);
-function menuStud(ev, id) {
+const KEBAB = id => `<button class="pic" aria-label="Altre azioni" aria-haspopup="menu" onclick="menuRiga(event,'${id}')" style="padding:6px 8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`;
+const MENU_VOCI = { stud: id => [['Modifica', `modStud('${id}')`], ['Nuovo link…', `nuovoLink('${id}')`], ['Elimina', `delStud('${id}')`, true]],
+                    lez: id => [['Modifica', `modLez('${id}')`], ['Elimina', `delLez('${id}')`, true]] };
+function menuStud(ev, id) { menuRiga(ev, id, 'stud'); }
+function menuRiga(ev, id, tipo) {
   ev.stopPropagation();
   const aperto = document.getElementById('menu-riga'); chiudiMenu(); if (aperto && aperto.dataset.id === id) return;
   const b = ev.currentTarget.getBoundingClientRect(), m = document.createElement('div');
   m.id = 'menu-riga'; m.dataset.id = id; m.setAttribute('role', 'menu');
   m.style.cssText = 'position:fixed;z-index:9998;background:#fff;border:1px solid var(--linea,#d5dcd8);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:4px;min-width:170px';
   const voce = (t, f, rosso) => `<button role="menuitem" class="quieto" style="display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;font:inherit;cursor:pointer;border-radius:7px;color:${rosso ? '#a32020' : '#16231d'}" onmouseover="this.style.background='#f1f4f2'" onmouseout="this.style.background='none'" onclick="chiudiMenu();${f}">${t}</button>`;
-  m.innerHTML = voce('Modifica', `modStud('${id}')`) + voce('Nuovo link…', `nuovoLink('${id}')`) + voce('Elimina', `delStud('${id}')`, true);
+  m.innerHTML = MENU_VOCI[tipo || 'lez'](id).map(v => voce(v[0], v[1], v[2])).join('');
   document.body.appendChild(m); scrollMenu = scrollY;
   const w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.right - w)) + 'px';
@@ -542,8 +546,8 @@ async function tLezioni() {
     <label title="Minuti di intervallo da togliere alla durata per calcolare la presenza">Pausa (min) <input type="number" name="pausa_minuti" value="0" min="0" max="240" style="width:70px"></label></div>
     <div class="riga"><label>Inizio <input type="datetime-local" name="inizio" required></label><label>Fine <input type="datetime-local" name="fine" required></label>
     ${m ? '' : '<label>Ripeti ogni settimana per <input type="number" name="n" value="1" min="1" max="30" style="width:70px"> volte</label>'}<button>${m ? 'Salva modifiche' : 'Crea'}</button>${m ? '<button type="button" class="sec" onclick="LEZ_MOD=null;tLezioni()">Annulla</button>' : ''}</div></form>
-    <div class="tab-wrap"><table><tr><th>Stato</th><th>Data</th><th>Fine</th><th>Corso</th><th>Aula</th><th>Tipo</th><th></th></tr>
-    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}${l.anno ? ' · ' + l.anno + '° anno' : ''}${l.credito_libero ? ' · <b>credito libero</b>' : ''}${l.pausa_minuti ? ' · pausa ' + l.pausa_minuti + ' min' : ''}</td><td>${linkRilev(l)} <button class="pic" onclick="modLez('${l.id}')">Modifica</button> <button class="pic pe" onclick="delLez('${l.id}')">Elimina</button></td></tr>`).join('')}</table></div>`;
+    <div class="tab-wrap"><table class="al-centro"><tr><th>Stato</th><th>Data</th><th>Fine</th><th>Corso</th><th>Aula</th><th>Tipo</th><th></th></tr>
+    ${D.lezioni.map(l => `<tr><td>${chipLez(l)}</td><td>${fmt(l.inizio)}</td><td>${fmt(l.fine)}</td><td>${esc(l.corsi?.nome)}</td><td>${esc(l.aule?.nome)}</td><td>${l.tipo}${l.obbligatoria ? '' : ' (facolt.)'}${l.anno ? ' · ' + l.anno + '° anno' : ''}${l.credito_libero ? ' · <b>credito libero</b>' : ''}${l.pausa_minuti ? ' · pausa ' + l.pausa_minuti + ' min' : ''}</td><td><div class="azioni-riga">${linkRilev(l)}${KEBAB(l.id)}</div></td></tr>`).join('')}</table></div>`;
   const F = $('#fl');
   if (m) {
     F.corso_id.value = m.corso_id; F.aula_id.value = m.aula_id; F.tipo.value = m.tipo;
