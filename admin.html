@@ -574,10 +574,79 @@ async function delLez(id) { if (confirm('Eliminare la lezione e le sue presenze?
 /* ---------- PRESENZE ---------- */
 let ULT = null;
 const XLS = '<svg class="xls" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#1D6F42"/><path d="M12 5.500v9M8 11l4 4 4-4M6.500 18.500h11" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* ---------- EXPORT PER STUDENTE E PER ANNO ---------- */
+async function datiExport() {
+  const adesso = new Date().toISOString();
+  const [st, lz, es, gi] = await Promise.all([
+    all(() => sb.from('studenti').select(SEL_COLS).order('cognome').order('id')),
+    all(() => sb.from('lezioni').select('id,inizio,anno,credito_libero,corsi(nome)').lt('fine', adesso).order('inizio').order('id')),
+    all(() => sb.from('presenze_esito').select('lezione_id,studente_id,esito,manuale').order('id')),
+    all(() => sb.from('giustificazioni').select('lezione_id,studente_id').eq('stato', 'accettata').order('id')).catch(() => [])
+  ]);
+  const E = new Map(es.map(x => [x.lezione_id + x.studente_id, x])), G = new Set(gi.map(g => g.lezione_id + g.studente_id));
+  // codice cella: P presente, M inserita dal docente, S sotto soglia, ? uscita mancante, G giustificata, A assente, '' non previsto
+  const cella = (l, s) => {
+    const e = E.get(l.id + s.id);
+    if (e) return e.manuale ? 'M' : e.esito === 'presente' ? 'P' : e.esito === 'sotto_soglia' ? 'S' : e.esito === 'uscita_mancante' ? '?' : e.esito === 'in_corso' ? '' : 'P';
+    if (l.credito_libero) return '';
+    if (!(l.anno == null || l.anno === s.anno_corso)) return '';
+    return G.has(l.id + s.id) ? 'G' : 'A';
+  };
+  return { st, lz, cella };
+}
+const LEGENDA = [['P = presente', 'M = inserita dal docente', 'S = sotto la soglia di presenza (assente)', '? = uscita mancante, da verificare', 'G = assenza giustificata', 'A = assente', 'vuoto = lezione non prevista per lo studente']];
+async function xStudenti() {
+  const { st, lz, cella } = await datiExport();
+  const gruppi = [...new Set(lz.filter(l => !l.credito_libero).map(l => l.anno ?? 0))].sort();
+  const head = ['Matricola', 'Cognome', 'Nome', 'Anno attuale'];
+  gruppi.forEach(a => head.push((a ? a + '° anno' : 'Tutti gli anni') + ': presenze', (a ? a + '° anno' : 'Tutti gli anni') + ': %'));
+  head.push('Credito libero: presenze');
+  const righe = st.map(s => {
+    const r = [s.matricola, s.cognome, s.nome, s.anno_corso];
+    gruppi.forEach(a => {
+      const ls = lz.filter(l => !l.credito_libero && (l.anno ?? 0) === a), c = ls.map(l => cella(l, s));
+      const ok = c.filter(x => x === 'P' || x === 'M').length, gi = c.filter(x => x === 'G').length, ob = c.filter(x => x !== '').length;
+      const obbl = a === 0 || a === s.anno_corso, den = ob - gi;
+      r.push(obbl ? `${ok}/${den}` : ok ? ok + ' (facoltative)' : '', obbl ? (den > 0 ? Math.round(100 * ok / den) / 100 : 1) : '');
+    });
+    r.push(lz.filter(l => l.credito_libero).filter(l => { const x = cella(l, s); return x === 'P' || x === 'M'; }).length);
+    return r;
+  });
+  const ws = XLSX.utils.aoa_to_sheet([head, ...righe]);
+  gruppi.forEach((a, i) => { const col = 5 + 2 * i; righe.forEach((_, k) => { const c = ws[XLSX.utils.encode_cell({ r: k + 1, c: col })]; if (c && typeof c.v === 'number') c.z = '0%'; }); });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Situazione studenti');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Le percentuali sono per anno di lezione e non vengono sommate tra anni diversi.'], ['Contano solo le lezioni gia\' concluse. Le assenze giustificate non entrano nel calcolo.'], ['Le lezioni di anni inferiori compaiono come "facoltative" e non danno percentuale.']]), 'Note');
+  XLSX.writeFile(wb, 'situazione_studenti.xlsx');
+}
+async function xAnno() {
+  const a = $('#xa').value, anno = a === '' ? null : +a;
+  const { st, lz, cella } = await datiExport();
+  const ls = lz.filter(l => !l.credito_libero && (l.anno ?? null) === anno);
+  if (!ls.length) return alert('Nessuna lezione conclusa per questo anno.');
+  const ids = new Set(ls.map(l => l.id));
+  const presenti = new Set();
+  ls.forEach(l => st.forEach(s => { const c = cella(l, s); if (c === 'P' || c === 'M' || c === 'S' || c === '?') presenti.add(s.id); }));
+  const studs = st.filter(s => anno == null || s.anno_corso === anno || presenti.has(s.id));
+  const head = ['Matricola', 'Cognome', 'Nome', 'Anno attuale', ...ls.map(l => fmt(l.inizio).slice(0, 8) + ' ' + (l.corsi?.nome || '')), 'Presenze', 'Giustificate', '% frequenza'];
+  const righe = studs.map(s => {
+    const c = ls.map(l => cella(l, s)), ok = c.filter(x => x === 'P' || x === 'M').length, gi = c.filter(x => x === 'G').length, den = c.filter(x => x !== '').length - gi;
+    return [s.matricola, s.cognome, s.nome, s.anno_corso, ...c, ok, gi, den > 0 ? ok / den : ''];
+  });
+  const ws = XLSX.utils.aoa_to_sheet([head, ...righe]);
+  righe.forEach((_, k) => { const c = ws[XLSX.utils.encode_cell({ r: k + 1, c: head.length - 1 })]; if (c && typeof c.v === 'number') c.z = '0%'; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, anno ? anno + ' anno' : 'Senza anno');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(LEGENDA), 'Legenda');
+  XLSX.writeFile(wb, anno ? `lezioni_${anno}_anno.xlsx` : 'lezioni_tutti_gli_anni.xlsx');
+}
+
 async function tPresenze() {
   await loadBase();
   V.innerHTML = `<h2>Presenze</h2><div class="riga"><select id="pl" onchange="mostra()" style="flex:1 1 280px;min-width:0;max-width:520px">${D.lezioni.map(l => `<option value="${l.id}">${statoLez(l)[0] === 'Terminata' ? '[Terminata] ' : ''}${fmt(l.inizio)} · ${esc(l.corsi?.nome)} · ${esc(l.aule?.nome)}</option>`).join('')}</select>
-    <span id="pl-r"></span><button class="pic" onclick="xLezione()" title="Scarica le presenze di questa lezione">${XLS}Presenze</button><button class="pic" onclick="xCorso()" title="Scarica le presenze di tutto il corso">${XLS}Tutto il corso</button></div><div id="pt"></div>`;
+    <span id="pl-r"></span><button class="pic" onclick="xLezione()" title="Scarica le presenze di questa lezione">${XLS}Presenze</button><button class="pic" onclick="xCorso()" title="Scarica le presenze di tutto il corso">${XLS}Tutto il corso</button></div>
+    <div class="riga"><button class="pic" onclick="xStudenti()" title="Una riga per studente, con la percentuale di presenza per ogni anno">${XLS}Situazione studenti</button>
+    <select id="xa" title="Anno delle lezioni da esportare">${OPT_ANNI}<option value="">Lezioni per tutti gli anni</option></select><button class="pic" onclick="xAnno()" title="Tutte le lezioni dell'anno scelto, con presente/assente per ogni studente">${XLS}Tutte le lezioni dell'anno</button></div><div id="pt"></div>`;
   if (D.lezioni.length) mostra();
 }
 async function righeLezione(id) {
